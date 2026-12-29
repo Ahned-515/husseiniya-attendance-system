@@ -123,6 +123,7 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
    <button class="nav-btn" data-page="attendance"><span class="nav-icon">✓</span>الحضور والغياب</button>
    <button class="nav-btn" data-page="reviews"><span class="nav-icon">☷</span>مراجعة الكشوف</button>
    <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>التقارير والإحصائيات</button>
+   <button class="nav-btn" data-page="assistant"><span class="nav-icon">✧</span>مساعد الحسينية الذكي</button>
    <button class="nav-btn" data-page="audit"><span class="nav-icon">◷</span>سجل العمليات</button>
    <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
    <div class="side-note">الوصول مخصص للحسابات الإدارية النشطة. تخضع بيانات الطلاب لسياسات قاعدة البيانات وصلاحيات كل مستخدم.</div>
@@ -138,7 +139,7 @@ const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const allowedRoles=new Set(['system_admin','principal','attendance_officer','class_officer']);
 const roleNames={system_admin:'مدير النظام',principal:'مدير المدرسة',attendance_officer:'مسؤول الغياب',class_officer:'مسؤول الفصل'};
-const roleMenus={system_admin:['dashboard','users','classes','students','attendance','reviews','reports','audit','settings'],principal:['dashboard','classes','students','attendance','reviews','reports','audit'],attendance_officer:['dashboard','classes','students','attendance','reviews','reports'],class_officer:['dashboard','students','attendance']};
+const roleMenus={system_admin:['dashboard','users','classes','students','attendance','reviews','reports','assistant','audit','settings'],principal:['dashboard','classes','students','attendance','reviews','reports','assistant','audit'],attendance_officer:['dashboard','classes','students','attendance','reviews','reports','assistant'],class_officer:['dashboard','students','attendance','assistant']};
 let currentProfile=null;
 function message(text,type='bad'){$('msg').textContent=text;$('msg').className='note show '+type}
 function showLogin(){ $('appView').style.display='none';$('loginView').style.display='grid'; }
@@ -206,10 +207,48 @@ async function renderStudents(){
  }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو الفصول المرتبطة. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
 }
 
+
+async function renderAssistant(){
+ document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page==='assistant'));
+ $('pageTitle').textContent='مساعد الحسينية الذكي';
+ $('pageSubtitle').textContent='مساعد إداري باللغة العربية للاستفسارات وتنظيم العمل المدرسي.';
+ $('pageContent').innerHTML=`<section class="section-box">
+  <div class="module-header"><h3>✧ مساعد الحسينية الذكي</h3><span class="module-state">محادثة آمنة عبر الخادم</span></div>
+  <p>يمكنك سؤاله عن إجراءات الحضور، تنظيم التقارير، إعداد التعاميم، وتحسين سير العمل المدرسي.</p>
+  <div class="warn">حماية الخصوصية: لا تكتب أسماء الطلاب أو أرقام أولياء الأمور أو كلمات المرور أو أي بيانات شخصية. المساعد في هذه النسخة لا يقرأ سجلات الطلاب أو يعدّل قاعدة البيانات ولا يعتمد الغياب.</div>
+  <div id="aiMessages" aria-live="polite" style="display:grid;gap:10px;margin-top:16px;max-height:48vh;overflow:auto;padding:4px">
+   <div style="background:#f4f6fa;border:1px solid #e5e9f0;border-radius:12px;padding:13px;font-size:13px;line-height:1.9">مرحبًا، أنا مساعد الحسينية الذكي. أستطيع مساعدتك في إجراءات الإدارة والحضور والتقارير دون الوصول إلى بيانات الطلاب الشخصية.</div>
+  </div>
+  <form id="aiForm" style="display:grid;gap:10px;margin-top:14px">
+   <textarea id="aiInput" rows="3" maxlength="1500" required placeholder="اكتب سؤالك هنا..." style="width:100%;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:13px;font:inherit"></textarea>
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="aiSend" type="submit" style="width:auto;margin:0;padding:12px 22px">إرسال السؤال</button><span style="font-size:11px;color:var(--muted)">الحد الأقصى 1500 حرف</span></div>
+  </form>
+ </section>`;
+ const box=$('aiMessages'),form=$('aiForm'),input=$('aiInput'),send=$('aiSend');
+ const history=[];
+ const bubble=(text,who)=>{const el=document.createElement('div');el.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.9;'+(who==='user'?'background:#eaf0f8;border:1px solid #d8e2f0;margin-right:10%':'background:#f8f7f2;border:1px solid #e9e4d8;margin-left:5%');el.textContent=text;box.appendChild(el);box.scrollTop=box.scrollHeight;return el;};
+ form.addEventListener('submit',async ev=>{
+  ev.preventDefault();const prompt=input.value.trim();if(!prompt)return;
+  if(prompt.length>1500)return;
+  history.push({role:'user',content:prompt});bubble(prompt,'user');input.value='';send.disabled=true;send.textContent='جارٍ التفكير...';
+  const wait=bubble('جارٍ إعداد الرد...','assistant');
+  try{
+   const{data,error}=await supabase.functions.invoke('school-ai-assistant',{body:{messages:history.slice(-8)}});
+   if(error)throw error;
+   if(!data?.reply)throw new Error(data?.error||'لم يصل رد من خدمة الذكاء الاصطناعي.');
+   wait.textContent=data.reply;history.push({role:'assistant',content:data.reply});
+  }catch(err){
+   wait.textContent='الخدمة غير مفعّلة بعد أو تعذر الاتصال بها. يلزم نشر وظيفة school-ai-assistant وضبط مفتاح AI_GATEWAY_API_KEY في أسرار Supabase. لم يتم إرسال بيانات الطلاب إلى خدمة خارجية.';
+   console.warn('School AI assistant unavailable',err);
+  }finally{send.disabled=false;send.textContent='إرسال السؤال';input.focus();}
+ });
+}
+
 function openPage(page){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(page==='classes'){renderClasses();return;}
  if(page==='students'){renderStudents();return;}
+ if(page==='assistant'){renderAssistant();return;}
  if(page==='dashboard'){renderDashboard();return;}
  const p=pages[page];$('pageTitle').textContent=p[0];$('pageSubtitle').textContent=p[1];
  $('pageContent').innerHTML='<section class="section-box"><div class="module-header"><h3>'+escapeHtml(p[0])+'</h3><span class="module-state">قيد التجهيز الآمن</span></div><p>'+escapeHtml(p[2])+'</p><div class="module-steps"><div class="module-step"><b>1 · مراجعة الصلاحيات</b>تحديد ما يمكن لكل دور الاطلاع عليه وتنفيذه.</div><div class="module-step"><b>2 · ربط قاعدة البيانات</b>مطابقة الحقول الفعلية وسياسات RLS قبل التشغيل.</div><div class="module-step"><b>3 · اختبار واعتماد</b>اختبار السيناريوهات قبل تفعيل العمليات الحقيقية.</div></div><div class="warn">هذه الوحدة غير تشغيلية حتى الآن. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
