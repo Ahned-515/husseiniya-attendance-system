@@ -82,6 +82,21 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
 .module-step b{display:block;color:var(--navy);margin-bottom:4px}
 @media(max-width:850px){.mobile-menu{display:block}.top-brand{flex:1}.app-shell-banner{align-items:flex-start;flex-direction:column}.module-steps{grid-template-columns:1fr}}
 
+
+/* Read-only live data modules */
+.data-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.data-toolbar input,.data-toolbar select{max-width:100%;min-width:180px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:12px}
+.data-table-wrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:13px;margin-top:14px}
+.data-table{width:100%;border-collapse:collapse;min-width:560px;font-size:12px}
+.data-table th,.data-table td{padding:13px 14px;text-align:right;border-bottom:1px solid #edf0f4;white-space:nowrap}
+.data-table th{background:#f6f7fa;color:#58677f;font-weight:bold}
+.data-table tr:last-child td{border-bottom:0}
+.data-table td{color:#263650}
+.state-pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:bold}
+.state-on{background:#e6f3eb;color:#176b49}.state-off{background:#f8e8e6;color:#a83232}
+.data-count{font-size:11px;color:var(--muted);margin-top:10px}
+.data-error{background:#fff0ed;border:1px solid #f0c9c1;color:#963b2e;border-radius:10px;padding:12px;font-size:12px;line-height:1.8}
+
 </style>
 </head>
 <body>
@@ -159,8 +174,42 @@ const pages={
  settings:['الإعدادات','إعدادات النظام والمدرسة.','إعدادات النظام للعرض حاليًا؛ لم يتم توفير تغييرات إدارية من الواجهة بعد.'],
  profile:['حسابي','بيانات الحساب والصلاحية الحالية.','']
 };
+
+function dataShell(title,subtitle){
+ $('pageTitle').textContent=title;$('pageSubtitle').textContent=subtitle;
+ $('pageContent').innerHTML='<section class="section-box"><div class="module-header"><h3>'+escapeHtml(title)+'</h3><span class="module-state">قراءة مباشرة · دون تعديل</span></div><div id="dataArea"><p>جارٍ تحميل البيانات...</p></div></section>';
+}
+async function renderClasses(){
+ dataShell('الفصول الدراسية','عرض الفصول المسموح لحسابك بالوصول إليها وفق سياسات قاعدة البيانات.');
+ const area=$('dataArea');
+ try{
+  const{data,error}=await supabase.from('classes').select('id,grade_level,class_name,class_number,academic_year,is_active').order('grade_level').order('class_number');
+  if(error)throw error;
+  if(!data?.length){area.innerHTML='<div class="empty-state"><div class="big">▤</div><h3>لا توجد فصول مسجلة حتى الآن</h3><p>قاعدة البيانات لم تُرجع أي فصول لهذا الحساب. لم تتم إضافة بيانات تجريبية.</p></div>';return;}
+  area.innerHTML='<div class="data-count">عدد الفصول الظاهرة لحسابك: '+data.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>الصف الدراسي</th><th>اسم الفصل</th><th>رقم الفصل</th><th>العام الدراسي</th><th>الحالة</th></tr></thead><tbody>'+data.map(c=>'<tr><td>'+escapeHtml(c.grade_level)+'</td><td>'+escapeHtml(c.class_name)+'</td><td>'+escapeHtml(c.class_number)+'</td><td>'+escapeHtml(c.academic_year)+'</td><td><span class="state-pill '+(c.is_active?'state-on':'state-off')+'">'+(c.is_active?'نشط':'غير نشط')+'</span></td></tr>').join('')+'</tbody></table></div>';
+ }catch(e){console.error('Classes read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الفصول. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
+}
+async function renderStudents(){
+ dataShell('الطلاب','عرض أسماء الطلاب والفصول المرتبطة بهم وفق صلاحيات حسابك.');
+ const area=$('dataArea');
+ try{
+  const[{data:students,error:sError},{data:classes,error:cError}]=await Promise.all([
+   supabase.from('students').select('id,full_name,student_code,class_id,is_active,classes(class_name,grade_level)').order('full_name'),
+   supabase.from('classes').select('id,class_name,grade_level,class_number').order('grade_level').order('class_number')
+  ]);
+  if(sError)throw sError;if(cError)throw cError;
+  if(!students?.length){area.innerHTML='<div class="empty-state"><div class="big">♧</div><h3>لا توجد أسماء طلاب مسجلة حتى الآن</h3><p>جدول الطلاب فارغ أو لا توجد سجلات متاحة لحسابك. لم تتم إضافة أسماء أو بيانات افتراضية.</p></div>';return;}
+  area.innerHTML='<div class="data-toolbar"><input id="studentSearch" type="search" placeholder="ابحث باسم الطالب أو كوده..." aria-label="بحث عن طالب"><select id="studentClassFilter" aria-label="تصفية حسب الفصل"><option value="">كل الفصول المتاحة</option>'+(classes||[]).map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.class_name)+' · '+escapeHtml(c.grade_level)+'</option>').join('')+'</select></div><div class="data-count" id="studentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>كود الطالب</th><th>الصف</th><th>الفصل</th><th>الحالة</th></tr></thead><tbody id="studentsRows"></tbody></table></div>';
+  const search=$('studentSearch'),filter=$('studentClassFilter'),rows=$('studentsRows'),count=$('studentCount');
+  const draw=()=>{const q=search.value.trim().toLocaleLowerCase('ar');const cls=filter.value;const visible=students.filter(st=>(!cls||st.class_id===cls)&&(!q||String(st.full_name||'').toLocaleLowerCase('ar').includes(q)||String(st.student_code||'').toLocaleLowerCase('ar').includes(q)));rows.innerHTML=visible.map(st=>'<tr><td>'+escapeHtml(st.full_name)+'</td><td>'+escapeHtml(st.student_code||'—')+'</td><td>'+escapeHtml(st.classes?.grade_level||'—')+'</td><td>'+escapeHtml(st.classes?.class_name||'—')+'</td><td><span class="state-pill '+(st.is_active?'state-on':'state-off')+'">'+(st.is_active?'نشط':'غير نشط')+'</span></td></tr>').join('');count.textContent='عدد النتائج: '+visible.length+' من '+students.length;};
+  search.addEventListener('input',draw);filter.addEventListener('change',draw);draw();
+ }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو الفصول المرتبطة. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
+}
+
 function openPage(page){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ if(page==='classes'){renderClasses();return;}
+ if(page==='students'){renderStudents();return;}
  if(page==='dashboard'){renderDashboard();return;}
  const p=pages[page];$('pageTitle').textContent=p[0];$('pageSubtitle').textContent=p[1];
  $('pageContent').innerHTML='<section class="section-box"><div class="module-header"><h3>'+escapeHtml(p[0])+'</h3><span class="module-state">قيد التجهيز الآمن</span></div><p>'+escapeHtml(p[2])+'</p><div class="module-steps"><div class="module-step"><b>1 · مراجعة الصلاحيات</b>تحديد ما يمكن لكل دور الاطلاع عليه وتنفيذه.</div><div class="module-step"><b>2 · ربط قاعدة البيانات</b>مطابقة الحقول الفعلية وسياسات RLS قبل التشغيل.</div><div class="module-step"><b>3 · اختبار واعتماد</b>اختبار السيناريوهات قبل تفعيل العمليات الحقيقية.</div></div><div class="warn">هذه الوحدة غير تشغيلية حتى الآن. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
