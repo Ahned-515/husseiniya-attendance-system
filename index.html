@@ -191,20 +191,22 @@ async function renderClasses(){
  }catch(e){console.error('Classes read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الفصول. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
 }
 async function renderStudents(){
- dataShell('الطلاب','عرض أسماء الطلاب والفصول المرتبطة بهم وفق صلاحيات حسابك.');
+ dataShell('الطلاب','عرض أسماء الطلاب وأرقام أولياء الأمور وفق صلاحيات حسابك.');
  const area=$('dataArea');
  try{
-  const[{data:students,error:sError},{data:classes,error:cError}]=await Promise.all([
+  const[{data:students,error:sError},{data:classes,error:cError},{data:guardianContacts,error:gError}]=await Promise.all([
    supabase.from('students').select('id,full_name,student_code,class_id,is_active,classes(class_name,grade_level)').order('full_name'),
-   supabase.from('classes').select('id,class_name,grade_level,class_number').order('grade_level').order('class_number')
+   supabase.from('classes').select('id,class_name,grade_level,class_number').order('grade_level').order('class_number'),
+   supabase.from('student_guardian_contacts').select('student_id,phone,verification_status')
   ]);
-  if(sError)throw sError;if(cError)throw cError;
-  if(!students?.length){area.innerHTML='<div class="empty-state"><div class="big">♧</div><h3>لا توجد أسماء طلاب مسجلة حتى الآن</h3><p>جدول الطلاب فارغ أو لا توجد سجلات متاحة لحسابك. لم تتم إضافة أسماء أو بيانات افتراضية.</p></div>';return;}
-  area.innerHTML='<div class="data-toolbar"><input id="studentSearch" type="search" placeholder="ابحث باسم الطالب أو كوده..." aria-label="بحث عن طالب"><select id="studentClassFilter" aria-label="تصفية حسب الفصل"><option value="">كل الفصول المتاحة</option>'+(classes||[]).map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.class_name)+' · '+escapeHtml(c.grade_level)+'</option>').join('')+'</select></div><div class="data-count" id="studentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>كود الطالب</th><th>الصف</th><th>الفصل</th><th>الحالة</th></tr></thead><tbody id="studentsRows"></tbody></table></div>';
+  if(sError)throw sError;if(cError)throw cError;if(gError)throw gError;
+  if(!students?.length){area.innerHTML='<div class="empty-state"><div class="big">♧</div><h3>لا توجد أسماء طلاب مسجلة حتى الآن</h3><p>لا توجد سجلات متاحة لحسابك.</p></div>';return;}
+  const contactMap=new Map((guardianContacts||[]).map(x=>[x.student_id,x]));
+  area.innerHTML='<div class="data-toolbar"><input id="studentSearch" type="search" placeholder="ابحث باسم الطالب أو كوده..." aria-label="بحث عن طالب"><select id="studentClassFilter" aria-label="تصفية حسب الفصل"><option value="">كل الفصول المتاحة</option>'+(classes||[]).map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.class_name)+' · '+escapeHtml(c.grade_level)+'</option>').join('')+'</select></div><div class="data-count" id="studentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>كود الطالب</th><th>الصف</th><th>الفصل</th><th>هاتف ولي الأمر</th><th>حالة الرقم</th><th>حالة الطالب</th></tr></thead><tbody id="studentsRows"></tbody></table></div>';
   const search=$('studentSearch'),filter=$('studentClassFilter'),rows=$('studentsRows'),count=$('studentCount');
-  const draw=()=>{const q=search.value.trim().toLocaleLowerCase('ar');const cls=filter.value;const visible=students.filter(st=>(!cls||st.class_id===cls)&&(!q||String(st.full_name||'').toLocaleLowerCase('ar').includes(q)||String(st.student_code||'').toLocaleLowerCase('ar').includes(q)));rows.innerHTML=visible.map(st=>'<tr><td>'+escapeHtml(st.full_name)+'</td><td>'+escapeHtml(st.student_code||'—')+'</td><td>'+escapeHtml(st.classes?.grade_level||'—')+'</td><td>'+escapeHtml(st.classes?.class_name||'—')+'</td><td><span class="state-pill '+(st.is_active?'state-on':'state-off')+'">'+(st.is_active?'نشط':'غير نشط')+'</span></td></tr>').join('');count.textContent='عدد النتائج: '+visible.length+' من '+students.length;};
+  const draw=()=>{const q=search.value.trim().toLocaleLowerCase('ar');const cls=filter.value;const visible=students.filter(st=>(!cls||st.class_id===cls)&&(!q||String(st.full_name||'').toLocaleLowerCase('ar').includes(q)||String(st.student_code||'').toLocaleLowerCase('ar').includes(q)));rows.innerHTML=visible.map(st=>{const c=contactMap.get(st.id);return '<tr><td>'+escapeHtml(st.full_name)+'</td><td>'+escapeHtml(st.student_code||'—')+'</td><td>'+escapeHtml(st.classes?.grade_level||'—')+'</td><td>'+escapeHtml(st.classes?.class_name||'—')+'</td><td>'+escapeHtml(c?.phone||'—')+'</td><td>'+escapeHtml(c?.verification_status==='confirmed'?'مؤكد':c?'يحتاج مراجعة':'غير مستخرج')+'</td><td><span class="state-pill '+(st.is_active?'state-on':'state-off')+'">'+(st.is_active?'نشط':'غير نشط')+'</span></td></tr>';}).join('');count.textContent='عدد النتائج: '+visible.length+' من '+students.length;};
   search.addEventListener('input',draw);filter.addEventListener('change',draw);draw();
- }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو الفصول المرتبطة. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
+ }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو أرقام أولياء الأمور. راجع صلاحيات القراءة وسياسات RLS.</div>';}
 }
 
 
