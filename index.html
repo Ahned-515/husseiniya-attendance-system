@@ -4,62 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101d36">
-<title>دخول المسؤولين | مدرسة الحسينية الثانوية العسكرية</title>
+<title>نظام الحضور والغياب | مدرسة الحسينية الثانوية العسكرية</title>
 <style>
-:root{--navy:#101d36;--navy2:#1c3154;--gold:#c6a45a;--ivory:#f6f3eb;--ink:#172238;--muted:#6c7482;--line:#e5e2da}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:linear-gradient(145deg,var(--navy),#263e63);font-family:Tahoma,Arial,sans-serif;display:grid;place-items:center;padding:18px;color:var(--ink)}
-.wrap{width:min(100%,470px)}
-header{text-align:center;color:white;margin-bottom:18px}
-.logo{width:64px;height:64px;border:2px solid var(--gold);border-radius:18px;display:grid;place-items:center;color:var(--gold);font-size:28px;font-weight:bold;margin:0 auto 12px}
-h1{font-size:21px;margin:0 0 8px}
-header p{margin:0;color:#d7dce5;font-size:13px}
-.card{background:var(--ivory);border-radius:22px;padding:24px;box-shadow:0 22px 70px #0005}
-.badge{display:inline-block;background:#e9e5dc;color:var(--navy2);padding:7px 12px;border-radius:30px;font-size:12px;font-weight:bold;margin-bottom:12px}
-.intro{font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 16px}
-label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
-input{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font:inherit;background:white}
-input:focus{outline:2px solid #c6a45a55;border-color:var(--gold)}
-button{font:inherit;cursor:pointer}
-.primary{width:100%;border:0;border-radius:11px;background:var(--navy);color:white;padding:14px;font-weight:bold;margin-top:19px}
-.primary:disabled{opacity:.6;cursor:wait}
-.plain{width:100%;border:0;background:none;color:var(--navy2);padding:12px}
-.note{display:none;margin-top:12px;padding:12px;border-radius:10px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
-.note.show{display:block}.bad{background:#f8e8e6;color:#a83232}.good{background:#e6f2eb;color:#176b49}
-.roles{display:grid;gap:8px;margin-top:16px}
-.role{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--navy2)}
-footer{text-align:center;color:#d7dce5;font-size:12px;margin-top:16px}
-[hidden]{display:none!important}
+:root{--navy:#101d36;--navy2:#1c3154;--gold:#c6a45a;--ivory:#f6f3eb;--ink:#172238;--muted:#6c7482;--line:#e5e2da;--green:#176b49;--red:#a83232}
+*{box-sizing:border-box}body{margin:0;background:#f2f4f7;color:var(--ink);font-family:Tahoma,Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}
+.login-wrap{min-height:100vh;background:linear-gradient(145deg,var(--navy),#263e63);display:grid;place-items:center;padding:18px}.login-box{width:min(100%,470px)}.brand{text-align:center;color:#fff;margin-bottom:18px}.logo{width:64px;height:64px;border:2px solid var(--gold);border-radius:18px;display:grid;place-items:center;color:var(--gold);font-size:28px;font-weight:bold;margin:0 auto 12px}.brand h1{font-size:21px;margin:0 0 8px}.brand p{margin:0;color:#d7dce5;font-size:13px}
+.card{background:var(--ivory);border-radius:20px;padding:24px;box-shadow:0 22px 70px #0003}.badge{display:inline-block;background:#e9e5dc;color:var(--navy2);padding:7px 12px;border-radius:30px;font-size:12px;font-weight:bold;margin-bottom:12px}.intro{font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 16px}label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;background:#fff}input:focus{outline:2px solid #c6a45a55;border-color:var(--gold)}.primary{width:100%;border:0;border-radius:11px;background:var(--navy);color:white;padding:14px;font-weight:bold;margin-top:19px}.primary:disabled{opacity:.6}.plain{width:100%;border:0;background:none;color:var(--navy2);padding:12px}.note{display:none;margin-top:12px;padding:12px;border-radius:10px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}.note.show{display:block}.bad{background:#f8e8e6;color:var(--red)}.good{background:#e6f2eb;color:var(--green)}.roles{display:grid;gap:8px;margin-top:16px}.role{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--navy2)}.login-foot{text-align:center;color:#d7dce5;font-size:12px;margin-top:16px}
+.app{min-height:100vh;display:none}.topbar{height:68px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;gap:12px;position:sticky;top:0;z-index:5;box-shadow:0 3px 14px #0002}.top-brand{display:flex;align-items:center;gap:12px}.mini-logo{width:40px;height:40px;border:1px solid var(--gold);border-radius:12px;display:grid;place-items:center;color:var(--gold);font-weight:bold}.top-brand strong{display:block;font-size:14px}.top-brand small{color:#cbd3df;font-size:11px}.user-area{display:flex;align-items:center;gap:12px;font-size:12px}.logout{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:9px;padding:8px 12px}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:calc(100vh - 68px)}.sidebar{background:#fff;border-left:1px solid var(--line);padding:18px 12px}.side-title{font-size:11px;color:var(--muted);padding:0 10px 12px}.nav-btn{display:flex;width:100%;text-align:right;border:0;background:transparent;color:#33415a;padding:12px 11px;border-radius:10px;margin:3px 0;font-size:13px;align-items:center;gap:10px}.nav-btn.active,.nav-btn:hover{background:#edf0f5;color:var(--navy);font-weight:bold}.nav-icon{width:22px;text-align:center;color:#9a7a36}.side-note{font-size:11px;line-height:1.8;color:var(--muted);padding:16px 10px;border-top:1px solid var(--line);margin-top:18px}
+main.content{padding:24px;min-width:0}.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}.page-head h2{margin:0 0 7px;font-size:22px;color:var(--navy)}.page-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.7}.year-pill{white-space:nowrap;background:#fff;border:1px solid var(--line);border-radius:30px;padding:8px 12px;color:var(--navy2);font-size:11px}.welcome{background:linear-gradient(120deg,var(--navy),#29466e);color:white;border-radius:16px;padding:22px;margin-bottom:18px;position:relative;overflow:hidden}.welcome:after{content:"";position:absolute;width:180px;height:180px;border:1px solid #c6a45a55;border-radius:50%;left:-45px;top:-95px}.welcome h3{margin:0 0 8px;font-size:18px}.welcome p{margin:0;color:#d7dce5;font-size:12px;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.stat-label{font-size:11px;color:var(--muted);margin-bottom:12px}.stat-value{font-size:25px;font-weight:bold;color:var(--navy)}.stat-foot{font-size:10px;color:var(--muted);margin-top:7px}.section-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:18px}.section-box h3{margin:0 0 9px;font-size:15px;color:var(--navy)}.section-box p{font-size:12px;color:var(--muted);line-height:1.9;margin:0}.status-line{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--green);margin-top:12px}.dot{width:8px;height:8px;background:#27a36b;border-radius:50%}.empty-state{margin-top:18px;background:#fff;border:1px dashed #c8ced8;border-radius:14px;padding:30px 20px;text-align:center}.empty-state .big{font-size:30px;margin-bottom:10px}.empty-state h3{margin:0 0 8px;color:var(--navy);font-size:16px}.empty-state p{margin:0 auto;max-width:580px;font-size:12px;line-height:1.9;color:var(--muted)}.warn{margin-top:14px;background:#fff8e9;border:1px solid #ead7a8;border-radius:10px;padding:12px;color:#775b1d;font-size:11px;line-height:1.8}.hidden{display:none!important}.error-text{color:var(--red)!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{border-left:0;border-bottom:1px solid var(--line);padding:8px;display:flex;overflow:auto;gap:4px}.side-title,.side-note{display:none}.nav-btn{white-space:nowrap;width:auto;flex:0 0 auto;margin:0;font-size:11px;padding:10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}main.content{padding:16px}.topbar{padding:0 12px}.user-area span{display:none}}
+@media(max-width:420px){.stats{gap:8px}.stat{padding:12px}.stat-value{font-size:21px}.page-head h2{font-size:18px}.year-pill{font-size:10px}.top-brand strong{font-size:12px}}
 </style>
 </head>
 <body>
-<main class="wrap">
-<header>
-<div class="logo" aria-hidden="true">ح</div>
-<h1>مدرسة الحسينية الثانوية العسكرية</h1>
-<p>نظام الحضور والغياب الذكي · العام الدراسي 2026/2027</p>
-</header>
-<section class="card">
-<div class="badge">بوابة الموظفين والمسؤولين فقط</div>
-<p class="intro">تسجيل الدخول متاح للحسابات الإدارية المعتمدة والنشطة فقط. لا يوجد تسجيل ذاتي أو حسابات دخول لأولياء الأمور.</p>
-<form id="loginForm">
-<label for="email">البريد الإلكتروني</label>
-<input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني المعتمد">
-<label for="password">كلمة المرور</label>
-<input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور">
-<button id="submit" class="primary" type="submit">تسجيل الدخول</button>
-</form>
-<button id="reset" class="plain" type="button">نسيت كلمة المرور؟</button>
-<div id="msg" class="note" role="status" aria-live="polite"></div>
-<div class="roles" aria-label="الأدوار المسموح لها بالدخول">
-<div class="role">مدير النظام — جميع الصلاحيات</div>
-<div class="role">مدير المدرسة — المتابعة والاعتماد</div>
-<div class="role">مسؤول الغياب — تسجيل ومراجعة الغياب</div>
-<div class="role">مسؤول الفصل — الفصول المخصصّة له فقط</div>
-</div>
+<section id="loginView" class="login-wrap">
+ <div class="login-box">
+  <header class="brand"><div class="logo" aria-hidden="true">ح</div><h1>مدرسة الحسينية الثانوية العسكرية</h1><p>نظام الحضور والغياب الذكي · العام الدراسي 2026/2027</p></header>
+  <section class="card">
+   <div class="badge">بوابة الموظفين والمسؤولين فقط</div>
+   <p class="intro">تسجيل الدخول متاح للحسابات الإدارية المعتمدة والنشطة فقط. لا يوجد تسجيل ذاتي أو حسابات دخول لأولياء الأمور.</p>
+   <form id="loginForm"><label for="email">البريد الإلكتروني</label><input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني المعتمد"><label for="password">كلمة المرور</label><input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور"><button id="submit" class="primary" type="submit">تسجيل الدخول</button></form>
+   <button id="reset" class="plain" type="button">نسيت كلمة المرور؟</button><div id="msg" class="note" role="status" aria-live="polite"></div>
+   <div class="roles" aria-label="الأدوار المسموح لها بالدخول"><div class="role">مدير النظام — جميع الصلاحيات</div><div class="role">مدير المدرسة — المتابعة والاعتماد</div><div class="role">مسؤول الغياب — تسجيل ومراجعة الغياب</div><div class="role">مسؤول الفصل — الفصول المخصصّة له فقط</div></div>
+  </section><footer class="login-foot">انضباط، وطن، علم</footer>
+ </div>
 </section>
-<footer>انضباط، وطن، علم</footer>
-</main>
+<section id="appView" class="app">
+ <header class="topbar"><div class="top-brand"><div class="mini-logo">ح</div><div><strong>مدرسة الحسينية الثانوية العسكرية</strong><small>نظام الحضور والغياب الذكي · 2026/2027</small></div></div><div class="user-area"><span id="userLabel">المستخدم</span><button id="logout" class="logout">تسجيل الخروج</button></div></header>
+ <div class="layout">
+  <aside class="sidebar"><div class="side-title">القائمة الرئيسية</div>
+   <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">▦</span>الرئيسية</button>
+   <button class="nav-btn" data-page="users"><span class="nav-icon">♙</span>المستخدمون والصلاحيات</button>
+   <button class="nav-btn" data-page="classes"><span class="nav-icon">▤</span>الفصول الدراسية</button>
+   <button class="nav-btn" data-page="students"><span class="nav-icon">♧</span>الطلاب</button>
+   <button class="nav-btn" data-page="attendance"><span class="nav-icon">✓</span>الحضور والغياب</button>
+   <button class="nav-btn" data-page="reviews"><span class="nav-icon">☷</span>مراجعة الكشوف</button>
+   <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>التقارير والإحصائيات</button>
+   <button class="nav-btn" data-page="audit"><span class="nav-icon">◷</span>سجل العمليات</button>
+   <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
+   <div class="side-note">الوصول مخصص للحسابات الإدارية النشطة. تخضع بيانات الطلاب لسياسات قاعدة البيانات وصلاحيات كل مستخدم.</div>
+  </aside>
+  <main class="content"><div class="page-head"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSubtitle">نظرة عامة على نظام الحضور والغياب المدرسي.</p></div><div class="year-pill">العام الدراسي 2026/2027</div></div><div id="pageContent"></div></main>
+ </div>
+</section>
 <script type="module">
 import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const SUPABASE_URL='https://sqjqjlejcdonbgthvtkm.supabase.co';
@@ -68,35 +56,62 @@ const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const allowedRoles=new Set(['system_admin','principal','attendance_officer','class_officer']);
 const roleNames={system_admin:'مدير النظام',principal:'مدير المدرسة',attendance_officer:'مسؤول الغياب',class_officer:'مسؤول الفصل'};
-function showMessage(text,type='bad'){$('msg').textContent=text;$('msg').className='note show '+type}
+let currentProfile=null;
+function message(text,type='bad'){$('msg').textContent=text;$('msg').className='note show '+type}
+function showLogin(){ $('appView').style.display='none';$('loginView').style.display='grid'; }
+function showApp(){ $('loginView').style.display='none';$('appView').style.display='block'; }
+async function getAuthorizedProfile(user){
+ const{data:profile,error}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',user.id).maybeSingle();
+ if(error||!profile)throw new Error('تعذر قراءة ملف الصلاحيات. راجع مسؤول قاعدة البيانات.');
+ if(!allowedRoles.has(profile.role)||profile.is_active!==true)throw new Error('الحساب غير مصرح له بالدخول أو غير نشط.');
+ return profile;
+}
+function renderDashboard(){
+ $('pageTitle').textContent='لوحة التحكم الرئيسية';$('pageSubtitle').textContent='نظرة عامة على نظام الحضور والغياب المدرسي.';
+ $('pageContent').innerHTML=`<section class="welcome"><h3>مرحبًا، ${escapeHtml(currentProfile.full_name||'مسؤول النظام')}</h3><p>تم تسجيل الدخول بنجاح بصلاحية ${roleNames[currentProfile.role]}. هذه لوحة البداية، وسيتم تفعيل وحدات الإدارة تدريجيًا بعد التحقق من بنية قاعدة البيانات وسياسات الوصول.</p></section><section class="stats"><div class="stat"><div class="stat-label">الفصول المسجلة</div><div class="stat-value" id="statClasses">—</div><div class="stat-foot">من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">الطلاب المسجلون</div><div class="stat-value" id="statStudents">—</div><div class="stat-foot">من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">جلسات الحضور</div><div class="stat-value" id="statSessions">—</div><div class="stat-foot">من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">حسابات المسؤولين</div><div class="stat-value" id="statUsers">—</div><div class="stat-foot">من قاعدة البيانات</div></div></section><section class="section-box"><h3>حالة النظام</h3><p>تم التحقق من جلسة الدخول والصلاحية من جدول profiles. الأرقام المعروضة تُقرأ من قاعدة البيانات، ولن يتم إنشاء بيانات تجريبية أو تعديل سجلات فعلية تلقائيًا.</p><div class="status-line"><span class="dot"></span>جلسة الدخول نشطة</div><div id="statsWarning" class="warn hidden"></div></section>`;
+ loadStats();
+}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function countRows(table){const{count,error}=await supabase.from(table).select('*',{count:'exact',head:true});if(error)throw error;return count??0;}
+async function loadStats(){
+ const items=[['classes','statClasses'],['students','statStudents'],['attendance_sessions','statSessions'],['profiles','statUsers']];
+ const failed=[];
+ for(const[table,target]of items){try{$(target).textContent=String(await countRows(table));}catch(e){$(target).textContent='—';failed.push(table);console.warn('Stats read failed for '+table,e.message);}}
+ if(failed.length){$('statsWarning').classList.remove('hidden');$('statsWarning').textContent='تعذر قراءة بعض الإحصائيات ('+failed.join('، ')+'). قد تكون سياسات RLS أو صلاحيات القراءة بحاجة إلى مراجعة. لم يتم تجاوز أي سياسة وصول.';}
+}
+const pages={
+ users:['المستخدمون والصلاحيات','إدارة حسابات المسؤولين وتعيين الأدوار.','تعرض هذه الوحدة حاليًا صفحة تعريفية فقط. لم يتم تفعيل إنشاء المستخدمين أو تعديل أدوارهم من المتصفح؛ يجب تنفيذ ذلك عبر إجراء إداري آمن والتحقق من سياسات RLS.'],
+ classes:['الفصول الدراسية','إدارة الصفوف والفصول الدراسية.','واجهة إدارة الفصول لم تُربط بعد بمخطط الجدول وسياسات الصلاحيات. لم يتم إجراء أي تعديل على بيانات الفصول.'],
+ students:['الطلاب','بيانات الطلاب وربط كل طالب بفصله الدراسي.','واجهة الطلاب لم تُربط بعد بمخطط البيانات الفعلي. ستظل بيانات الطلاب غير معروضة حتى التحقق من صلاحيات الوصول وتحديد الحقول المطلوبة.'],
+ attendance:['الحضور والغياب','تسجيل الحضور اليومي ومتابعة حالات الغياب والتأخير.','تسجيل الحضور غير مفعّل في هذه النسخة. لن يتم تسجيل أي حضور أو غياب قبل تجهيز دورة الاعتماد وصلاحيات مسؤولي الفصول.'],
+ reviews:['مراجعة الكشوف','مراجعة واعتماد كشوف الفصول.','مسار المراجعة والاعتماد لم يُفعّل بعد. لا توجد كشوف فعلية معروضة في هذه الصفحة.'],
+ reports:['التقارير والإحصائيات','تقارير الحضور والغياب والتنبيهات.','سيتم تفعيل التقارير بعد ربطها بمخطط سجلات الحضور والتحقق من صلاحيات كل دور.'],
+ audit:['سجل العمليات','متابعة التغييرات والإجراءات الإدارية.','سجل العمليات غير معروض حتى تحديد الحقول المسموح بها. لا يتم كشف بيانات تدقيق حساسة في هذه المرحلة.'],
+ settings:['الإعدادات','إعدادات النظام والمدرسة.','إعدادات النظام للعرض حاليًا؛ لم يتم توفير تغييرات إدارية من الواجهة بعد.']
+};
+function openPage(page){
+ document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ if(page==='dashboard'){renderDashboard();return;}
+ const p=pages[page];$('pageTitle').textContent=p[0];$('pageSubtitle').textContent=p[1];
+ $('pageContent').innerHTML='<section class="empty-state"><div class="big">◈</div><h3>'+escapeHtml(p[0])+'</h3><p>'+escapeHtml(p[2])+'</p><div class="warn">هذه الوحدة لم تُفعّل بعد. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
+}
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
+async function enterApp(user){
+ currentProfile=await getAuthorizedProfile(user);
+ $('userLabel').textContent=(currentProfile.full_name||user.email)+' · '+roleNames[currentProfile.role];
+ showApp();openPage('dashboard');
+}
 $('loginForm').addEventListener('submit',async event=>{
- event.preventDefault();
- const button=$('submit');button.disabled=true;button.textContent='جارٍ التحقق...';$('msg').className='note';
- try{
-  const email=$('email').value.trim().toLowerCase();const password=$('password').value;
-  const{data,error}=await supabase.auth.signInWithPassword({email,password});
-  if(error)throw error;
-  const{data:profile,error:profileError}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',data.user.id).maybeSingle();
-  if(profileError||!profile){await supabase.auth.signOut();throw new Error('تعذر التحقق من بيانات وصلاحيات الحساب. راجع مدير النظام.');}
-  if(!allowedRoles.has(profile.role)){await supabase.auth.signOut();throw new Error('هذا الحساب غير مصرح له بدخول نظام المسؤولين.');}
-  if(profile.is_active!==true){await supabase.auth.signOut();throw new Error('الحساب غير نشط أو لم تعتمد الإدارة تفعيله بعد.');}
-  showMessage('تم التحقق من الحساب: '+(roleNames[profile.role]||'مسؤول')+'. واجهة لوحة التحكم لم تُستكمل بعد، لذلك لن يتم تحويلك إلى صفحة غير جاهزة.','good');
- }catch(error){
-  console.error('Attendance login error:',{code:error?.code,status:error?.status,message:error?.message});
-  if(error?.code==='invalid_credentials'||error?.message?.toLowerCase().includes('invalid login credentials')){
-   showMessage('رفض Supabase بيانات تسجيل الدخول. الحساب موجود والبريد مؤكد، لكن كلمة المرور المسجلة أو طريقة إنشاء الحساب تحتاج مراجعة. استخدم استعادة كلمة المرور من لوحة Supabase، ثم جرّب مرة واحدة. لا ترسل كلمة المرور لأي شخص.');
-  }else{
-   showMessage(error?.message||'حدث خطأ أثناء تسجيل الدخول.');
-  }
- }
+ event.preventDefault();const button=$('submit');button.disabled=true;button.textContent='جارٍ التحقق...';$('msg').className='note';
+ try{const email=$('email').value.trim().toLowerCase();const password=$('password').value;const{data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;await enterApp(data.user);}
+ catch(error){await supabase.auth.signOut();console.error('Attendance login error:',{code:error?.code,status:error?.status,message:error?.message});if(error?.code==='invalid_credentials'||error?.message?.toLowerCase().includes('invalid login credentials'))message('بيانات تسجيل الدخول غير صحيحة. تحقق من البريد وكلمة المرور.');else message(error?.message||'حدث خطأ أثناء تسجيل الدخول.');}
  finally{button.disabled=false;button.textContent='تسجيل الدخول';}
 });
-$('reset').addEventListener('click',async()=>{
- const email=$('email').value.trim();
- if(!email){showMessage('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}
- const{error}=await supabase.auth.resetPasswordForEmail(email);
- if(error)showMessage(error.message);else showMessage('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');
-});
+$('reset').addEventListener('click',async()=>{const email=$('email').value.trim().toLowerCase();if(!email){message('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)message(error.message);else message('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');});
+$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();currentProfile=null;showLogin();});
+const{data:{session}}=await supabase.auth.getSession();
+if(session){try{await enterApp(session.user);}catch(e){await supabase.auth.signOut();showLogin();message(e.message);}}
+supabase.auth.onAuthStateChange(async(event,session)=>{if(event==='SIGNED_OUT'){currentProfile=null;showLogin();}});
 </script>
 </body>
 </html>
