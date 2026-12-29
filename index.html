@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101d36">
+<meta name="theme-color" content="#0b1730">\n<link rel="manifest" href="./manifest.webmanifest">\n<link rel="icon" href="./assets/school-icon.svg" type="image/svg+xml">\n<meta name="description" content="نظام الحضور والغياب الذكي لمدرسة الحسينية الثانوية العسكرية للعام الدراسي 2026/2027">
 <title>نظام الحضور والغياب | مدرسة الحسينية الثانوية العسكرية</title>
 <style>
 :root{--navy:#101d36;--navy2:#1c3154;--gold:#c6a45a;--ivory:#f6f3eb;--ink:#172238;--muted:#6c7482;--line:#e5e2da;--green:#176b49;--red:#a83232}
@@ -46,7 +46,7 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
 .warn{border-color:#ead9ad;background:#fffaf0}
 .login-foot{letter-spacing:1.2px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{position:sticky;top:68px;z-index:4;box-shadow:0 5px 16px #12233d0b}.nav-btn.active{box-shadow:inset 0 -3px var(--gold)}.nav-btn:hover{transform:none}.topbar{min-height:68px;height:auto;padding-block:10px}}
-@media(max-width:520px){.card{padding:20px}.brand h1{font-size:18px}.brand p{font-size:11px}.page-head{align-items:flex-start;flex-direction:column}.welcome{padding:20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat-value{font-size:24px}.year-pill{align-self:flex-start}}
+@media(max-width:850px){.sidebar.mobile-open{display:flex;flex-wrap:wrap;overflow:visible}.sidebar:not(.mobile-open){display:none}}\n@media(max-width:520px){.card{padding:20px}.brand h1{font-size:18px}.brand p{font-size:11px}.page-head{align-items:flex-start;flex-direction:column}.welcome{padding:20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat-value{font-size:24px}.year-pill{align-self:flex-start}}
 
 
 /* Dashboard and accessibility upgrade */
@@ -64,6 +64,20 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
 @media(max-width:850px){.dashboard-grid{grid-template-columns:1fr}.profile-trigger{padding:7px 9px;font-size:11px}}
 @media(max-width:520px){.quick-grid{grid-template-columns:1fr}.profile-card{grid-template-columns:1fr}.profile-avatar{width:56px;height:56px}}
 
+
+/* Major release: operational shell */
+.app-shell-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 15px;margin-bottom:16px;font-size:12px;color:var(--muted)}
+.connection-state{display:inline-flex;align-items:center;gap:7px;font-weight:bold;color:var(--green)}
+.connection-state.offline{color:#9a6517}.connection-state i{width:8px;height:8px;border-radius:50%;background:#2b9b68;display:inline-block}.connection-state.offline i{background:#d18a25}
+.install-btn{display:none;border:1px solid var(--gold);background:#fff9e9;color:#765a20;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:bold}
+.mobile-menu{display:none;border:1px solid #ffffff55;background:#ffffff10;color:#fff;border-radius:9px;padding:8px 10px}
+.module-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.module-state{font-size:10px;background:#fff4d9;color:#795d20;border:1px solid #efdfb7;border-radius:30px;padding:6px 10px;white-space:nowrap}
+.module-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px}
+.module-step{background:#f8f9fb;border:1px solid #e9edf2;border-radius:11px;padding:12px;font-size:11px;line-height:1.7;color:#526078}
+.module-step b{display:block;color:var(--navy);margin-bottom:4px}
+@media(max-width:850px){.mobile-menu{display:block}.top-brand{flex:1}.app-shell-banner{align-items:flex-start;flex-direction:column}.module-steps{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -80,7 +94,7 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
  </div>
 </section>
 <section id="appView" class="app">
- <header class="topbar"><div class="top-brand"><div class="mini-logo">ح</div><div><strong>مدرسة الحسينية الثانوية العسكرية</strong><small>نظام الحضور والغياب الذكي · 2026/2027</small></div></div><div class="user-area"><span id="userLabel">المستخدم</span><button id="profileBtn" class="profile-trigger" type="button">حسابي</button><button id="logout" class="logout">خروج</button></div></header>
+ <header class="topbar"><button id="mobileMenu" class="mobile-menu" type="button" aria-label="إظهار القائمة">☰</button><div class="top-brand"><div class="mini-logo">ح</div><div><strong>مدرسة الحسينية الثانوية العسكرية</strong><small>نظام الحضور والغياب الذكي · 2026/2027</small></div></div><div class="user-area"><span id="userLabel">المستخدم</span><button id="installBtn" class="install-btn" type="button">تثبيت التطبيق</button><button id="profileBtn" class="profile-trigger" type="button">حسابي</button><button id="logout" class="logout">خروج</button></div></header>
  <div class="layout">
   <aside class="sidebar"><div class="side-title">القائمة الرئيسية</div>
    <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">▦</span>الرئيسية</button>
@@ -94,7 +108,7 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
    <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
    <div class="side-note">الوصول مخصص للحسابات الإدارية النشطة. تخضع بيانات الطلاب لسياسات قاعدة البيانات وصلاحيات كل مستخدم.</div>
   </aside>
-  <main class="content"><div class="page-head"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSubtitle">نظرة عامة على نظام الحضور والغياب المدرسي.</p></div><div class="year-pill">العام الدراسي 2026/2027</div></div><div id="pageContent"></div></main>
+  <main class="content"><div class="app-shell-banner"><span>بوابة الإدارة المدرسية · مدرسة الحسينية الثانوية العسكرية</span><span id="connectionState" class="connection-state"><i></i>متصل بالإنترنت</span></div><div class="page-head"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSubtitle">نظرة عامة على نظام الحضور والغياب المدرسي.</p></div><div class="year-pill">العام الدراسي 2026/2027</div></div><div id="pageContent"></div></main>
  </div>
 </section>
 <script type="module">
@@ -104,11 +118,11 @@ const SUPABASE_KEY='sb_publishable_9PlPG0bmGMc-Kgobz4nIBg_7wvDYBLJ';
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const allowedRoles=new Set(['system_admin','principal','attendance_officer','class_officer']);
-const roleNames={system_admin:'مدير النظام',principal:'مدير المدرسة',attendance_officer:'مسؤول الغياب',class_officer:'مسؤول الفصل'};
+const roleNames={system_admin:'مدير النظام',principal:'مدير المدرسة',attendance_officer:'مسؤول الغياب',class_officer:'مسؤول الفصل'};\nconst roleMenus={system_admin:['dashboard','users','classes','students','attendance','reviews','reports','audit','settings'],principal:['dashboard','classes','students','attendance','reviews','reports','audit'],attendance_officer:['dashboard','classes','students','attendance','reviews','reports'],class_officer:['dashboard','students','attendance']};
 let currentProfile=null;
 function message(text,type='bad'){$('msg').textContent=text;$('msg').className='note show '+type}
 function showLogin(){ $('appView').style.display='none';$('loginView').style.display='grid'; }
-function showApp(){ $('loginView').style.display='none';$('appView').style.display='block'; }
+function showApp(){ $('loginView').style.display='none';$('appView').style.display='block'; }\nfunction applyRoleMenu(){const allowed=roleMenus[currentProfile.role]||[];document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.toggle('hidden',!allowed.includes(b.dataset.page));});}
 async function getAuthorizedProfile(user){
  const{data:profile,error}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',user.id).maybeSingle();
  if(error||!profile)throw new Error('تعذر قراءة ملف الصلاحيات. راجع مسؤول قاعدة البيانات.');
@@ -143,9 +157,9 @@ function openPage(page){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(page==='dashboard'){renderDashboard();return;}
  const p=pages[page];$('pageTitle').textContent=p[0];$('pageSubtitle').textContent=p[1];
- $('pageContent').innerHTML='<section class="empty-state"><div class="big">◈</div><h3>'+escapeHtml(p[0])+'</h3><p>'+escapeHtml(p[2])+'</p><div class="warn">هذه الوحدة لم تُفعّل بعد. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
+ $('pageContent').innerHTML='<section class="section-box"><div class="module-header"><h3>'+escapeHtml(p[0])+'</h3><span class="module-state">قيد التجهيز الآمن</span></div><p>'+escapeHtml(p[2])+'</p><div class="module-steps"><div class="module-step"><b>1 · مراجعة الصلاحيات</b>تحديد ما يمكن لكل دور الاطلاع عليه وتنفيذه.</div><div class="module-step"><b>2 · ربط قاعدة البيانات</b>مطابقة الحقول الفعلية وسياسات RLS قبل التشغيل.</div><div class="module-step"><b>3 · اختبار واعتماد</b>اختبار السيناريوهات قبل تفعيل العمليات الحقيقية.</div></div><div class="warn">هذه الوحدة غير تشغيلية حتى الآن. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
 }
-document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));\n
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{openPage(b.dataset.page);$('sidebar')?.classList.remove('mobile-open');}));\n
 function renderProfile(){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
  $('pageTitle').textContent='حسابي';$('pageSubtitle').textContent='بيانات الحساب والصلاحية الحالية.';
@@ -167,6 +181,12 @@ $('loginForm').addEventListener('submit',async event=>{
 });
 $('reset').addEventListener('click',async()=>{const email=$('email').value.trim().toLowerCase();if(!email){message('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)message(error.message);else message('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');});
 $('logout').addEventListener('click',async()=>{await supabase.auth.signOut();currentProfile=null;showLogin();});
+const mobileMenu=$('mobileMenu');mobileMenu.addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('mobile-open'));
+function updateConnection(){const el=$('connectionState');if(!el)return;const online=navigator.onLine;el.classList.toggle('offline',!online);el.innerHTML='<i></i>'+(online?'متصل بالإنترنت':'غير متصل · يلزم الاتصال لتسجيل الدخول ومزامنة البيانات');}
+window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);updateConnection();
+let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').style.display='inline-block';});
+$('installBtn').addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('installBtn').style.display='none';});
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA shell registration failed',e));
 const{data:{session}}=await supabase.auth.getSession();
 if(session){try{await enterApp(session.user);}catch(e){await supabase.auth.signOut();showLogin();message(e.message);}}
 supabase.auth.onAuthStateChange(async(event,session)=>{if(event==='SIGNED_OUT'){currentProfile=null;showLogin();}});
