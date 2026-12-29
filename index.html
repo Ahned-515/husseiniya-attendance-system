@@ -73,7 +73,7 @@ $('loginForm').addEventListener('submit',async event=>{
  event.preventDefault();
  const button=$('submit');button.disabled=true;button.textContent='جارٍ التحقق...';$('msg').className='note';
  try{
-  const email=$('email').value.trim();const password=$('password').value;
+  const email=$('email').value.trim().toLowerCase();const password=$('password').value;
   const{data,error}=await supabase.auth.signInWithPassword({email,password});
   if(error)throw error;
   const{data:profile,error:profileError}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',data.user.id).maybeSingle();
@@ -81,7 +81,14 @@ $('loginForm').addEventListener('submit',async event=>{
   if(!allowedRoles.has(profile.role)){await supabase.auth.signOut();throw new Error('هذا الحساب غير مصرح له بدخول نظام المسؤولين.');}
   if(profile.is_active!==true){await supabase.auth.signOut();throw new Error('الحساب غير نشط أو لم تعتمد الإدارة تفعيله بعد.');}
   showMessage('تم التحقق من الحساب: '+(roleNames[profile.role]||'مسؤول')+'. واجهة لوحة التحكم لم تُستكمل بعد، لذلك لن يتم تحويلك إلى صفحة غير جاهزة.','good');
- }catch(error){showMessage(error?.message||'حدث خطأ أثناء تسجيل الدخول.');}
+ }catch(error){
+  console.error('Attendance login error:',{code:error?.code,status:error?.status,message:error?.message});
+  if(error?.code==='invalid_credentials'||error?.message?.toLowerCase().includes('invalid login credentials')){
+   showMessage('رفض Supabase بيانات تسجيل الدخول. الحساب موجود والبريد مؤكد، لكن كلمة المرور المسجلة أو طريقة إنشاء الحساب تحتاج مراجعة. استخدم استعادة كلمة المرور من لوحة Supabase، ثم جرّب مرة واحدة. لا ترسل كلمة المرور لأي شخص.');
+  }else{
+   showMessage(error?.message||'حدث خطأ أثناء تسجيل الدخول.');
+  }
+ }
  finally{button.disabled=false;button.textContent='تسجيل الدخول';}
 });
 $('reset').addEventListener('click',async()=>{
