@@ -1,0 +1,20 @@
+{
+  "name": "نظام الحضور والغياب الذكي - مدرسة الحسينية الثانوية العسكرية",
+  "short_name": "حضور الحسينية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f4f7",
+  "theme_color": "#0b1730",
+  "description": "بوابة الموظفين والمسؤولين لإدارة الحضور والغياب المدرسي للعام الدراسي 2026/2027",
+  "icons": [
+    {
+      "src": "./assets/school-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
