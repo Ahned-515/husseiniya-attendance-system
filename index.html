@@ -149,7 +149,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  </div>
 </section>
 <section id="appView" class="app">
- <header class="topbar"><button id="mobileMenu" class="mobile-menu" type="button" aria-label="إظهار القائمة">☰</button><div class="top-brand"><div class="mini-logo">ح</div><div><strong>مدرسة الحسينية الثانوية العسكرية</strong><small>نظام الحضور والغياب الذكي · 2026/2027</small></div></div><div class="user-area"><span id="userLabel">المستخدم</span><button id="installBtn" class="install-btn" type="button">تثبيت التطبيق</button><button id="profileBtn" class="profile-trigger" type="button">حسابي</button><button id="logout" class="logout">خروج</button></div></header>
+ <header class="topbar"><button id="mobileMenu" class="mobile-menu" type="button" aria-label="إظهار القائمة">☰</button><div class="top-brand"><div class="mini-logo">ح</div><div><strong>مدرسة الحسينية الثانوية العسكرية</strong><small>نظام الحضور والغياب · 2026/2027</small></div></div><div class="user-area"><span id="userLabel">المستخدم</span><button id="installBtn" class="install-btn" type="button">تثبيت التطبيق</button><button id="profileBtn" class="profile-trigger" type="button">حسابي</button><button id="logout" class="logout">خروج</button></div></header>
  <div class="layout">
   <aside class="sidebar"><div class="side-title">القائمة الرئيسية</div>
    <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">▦</span>الرئيسية</button>
@@ -159,7 +159,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    <button class="nav-btn" data-page="attendance"><span class="nav-icon">✓</span>الحضور والغياب</button>
    <button class="nav-btn" data-page="reviews"><span class="nav-icon">☷</span>مراجعة الكشوف</button>
    <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>التقارير والإحصائيات</button>
-   <button class="nav-btn" data-page="assistant"><span class="nav-icon">✧</span>مساعد الحسينية الذكي</button>
    <button class="nav-btn" data-page="audit"><span class="nav-icon">◷</span>سجل العمليات</button>
    <button class="nav-btn" data-page="class-performance"><span class="nav-icon">▦</span>متابعة أداء الفصول</button>
    <button class="nav-btn" data-page="notifications"><span class="nav-icon">✉</span>الإشعارات الداخلية</button>
@@ -490,45 +489,9 @@ function renderSettings(){
 }
 
 
-async function renderAssistant(){
- document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page==='assistant'));
- $('pageTitle').textContent='مساعد الحسينية الذكي';
- $('pageSubtitle').textContent='مساعد إداري باللغة العربية للاستفسارات وتنظيم العمل المدرسي.';
- $('pageContent').innerHTML=`<section class="section-box">
-  <div class="module-header"><h3>✧ مساعد الحسينية الذكي</h3><span class="module-state">محادثة آمنة عبر الخادم</span></div>
-  <p>يمكنك سؤاله عن إجراءات الحضور، تنظيم التقارير، إعداد التعاميم، وتحسين سير العمل المدرسي.</p>
-  <div class="warn">حماية الخصوصية: لا تكتب أسماء الطلاب أو أرقام أولياء الأمور أو كلمات المرور أو أي بيانات شخصية. المساعد في هذه النسخة لا يقرأ سجلات الطلاب أو يعدّل قاعدة البيانات ولا يعتمد الغياب.</div>
-  <div id="aiMessages" aria-live="polite" style="display:grid;gap:10px;margin-top:16px;max-height:48vh;overflow:auto;padding:4px">
-   <div style="background:#f4f6fa;border:1px solid #e5e9f0;border-radius:12px;padding:13px;font-size:13px;line-height:1.9">مرحبًا، أنا مساعد الحسينية الذكي. أستطيع مساعدتك في إجراءات الإدارة والحضور والتقارير دون الوصول إلى بيانات الطلاب الشخصية.</div>
-  </div>
-  <form id="aiForm" style="display:grid;gap:10px;margin-top:14px">
-   <textarea id="aiInput" rows="3" maxlength="1500" required placeholder="اكتب سؤالك هنا..." style="width:100%;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:13px;font:inherit"></textarea>
-   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="primary" id="aiSend" type="submit" style="width:auto;margin:0;padding:12px 22px">إرسال السؤال</button><span style="font-size:11px;color:var(--muted)">الحد الأقصى 1500 حرف</span></div>
-  </form>
- </section>`;
- const box=$('aiMessages'),form=$('aiForm'),input=$('aiInput'),send=$('aiSend');
- const history=[];
- const bubble=(text,who)=>{const el=document.createElement('div');el.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.9;'+(who==='user'?'background:#eaf0f8;border:1px solid #d8e2f0;margin-right:10%':'background:#f8f7f2;border:1px solid #e9e4d8;margin-left:5%');el.textContent=text;box.appendChild(el);box.scrollTop=box.scrollHeight;return el;};
- form.addEventListener('submit',async ev=>{
-  ev.preventDefault();const prompt=input.value.trim();if(!prompt)return;
-  if(prompt.length>1500)return;
-  history.push({role:'user',content:prompt});bubble(prompt,'user');input.value='';send.disabled=true;send.textContent='جارٍ التفكير...';
-  const wait=bubble('جارٍ إعداد الرد...','assistant');
-  try{
-   const{data,error}=await supabase.functions.invoke('school-ai-assistant',{body:{messages:history.slice(-8)}});
-   if(error)throw error;
-   if(!data?.reply)throw new Error(data?.error||'لم يصل رد من خدمة الذكاء الاصطناعي.');
-   wait.textContent=data.reply;history.push({role:'assistant',content:data.reply});
-  }catch(err){
-   wait.textContent='الخدمة غير مفعّلة بعد أو تعذر الاتصال بها. يلزم نشر وظيفة school-ai-assistant وضبط مفتاح AI_GATEWAY_API_KEY في أسرار Supabase. لم يتم إرسال بيانات الطلاب إلى خدمة خارجية.';
-   console.warn('School AI assistant unavailable',err);
-  }finally{send.disabled=false;send.textContent='إرسال السؤال';input.focus();}
- });
-}
-
 function openPage(page){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- const routes={dashboard:renderDashboard,classes:renderClasses,students:renderStudents,users:renderUsers,attendance:renderAttendance,reviews:renderReviews,reports:renderReports,audit:renderAudit,'class-performance':renderClassPerformance,notifications:renderNotifications,settings:renderSettings,assistant:renderAssistant};
+ const routes={dashboard:renderDashboard,classes:renderClasses,students:renderStudents,users:renderUsers,attendance:renderAttendance,reviews:renderReviews,reports:renderReports,audit:renderAudit,'class-performance':renderClassPerformance,notifications:renderNotifications,settings:renderSettings};
  const allowed=roleMenus[currentProfile?.role]||[];
  if(!allowed.includes(page)&&page!=='dashboard'){ $('pageTitle').textContent='غير مصرح';$('pageSubtitle').textContent='هذه الوحدة غير متاحة لصلاحية حسابك.';$('pageContent').innerHTML='<div class="data-error">لا تملك صلاحية فتح هذه الصفحة.</div>';return;}
  const route=routes[page];if(route){route();return;}
