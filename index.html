@@ -575,7 +575,7 @@ $('loginForm').addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='تسجيل الدخول';}
 });
 $('reset').addEventListener('click',async()=>{const email=$('email').value.trim().toLowerCase();if(!email){message('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)message(error.message);else message('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');});
-$('logout').addEventListener('click',async()=>{await removeWebPushSubscription();await supabase.auth.signOut();currentProfile=null;showLogin();});
+$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();currentProfile=null;showLogin();});
 const mobileMenu=$('mobileMenu');mobileMenu.addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('mobile-open'));
 function updateConnection(){const el=$('connectionState');if(!el)return;const online=navigator.onLine;el.classList.toggle('offline',!online);el.innerHTML='<i></i>'+(online?'متصل بالإنترنت':'غير متصل · يلزم الاتصال لتسجيل الدخول ومزامنة البيانات');}
 window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);updateConnection();
