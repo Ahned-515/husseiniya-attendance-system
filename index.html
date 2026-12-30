@@ -193,6 +193,7 @@ function renderDashboard(){
  $('pageTitle').textContent='لوحة التحكم الرئيسية';$('pageSubtitle').textContent='نظرة عامة على نظام الحضور والغياب المدرسي.';
  $('pageContent').innerHTML=`<section class="welcome"><h3>مرحبًا، ${escapeHtml(currentProfile.full_name||'مسؤول النظام')}</h3><p>تم تسجيل الدخول بنجاح بصلاحية ${roleNames[currentProfile.role]}. من هنا يمكنك الوصول إلى وحدات النظام المتاحة لحسابك. بعض الوحدات ما زالت قيد التجهيز ولن تنفذ عمليات على البيانات قبل اكتمال الربط الآمن.</p></section><section class="stats"><div class="stat"><div class="stat-label">الفصول المسجلة</div><div class="stat-value" id="statClasses">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">الطلاب المسجلون</div><div class="stat-value" id="statStudents">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">جلسات الحضور</div><div class="stat-value" id="statSessions">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">حسابات المسؤولين</div><div class="stat-value" id="statUsers">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div></section><div class="dashboard-grid"><section class="section-box"><h3>الوصول السريع</h3><p>انتقل مباشرة إلى الوحدة المطلوبة.</p><div class="quick-grid"><button class="quick-action" data-go="attendance">✓ الحضور والغياب<small>وحدة تسجيل ومتابعة الحضور</small></button><button class="quick-action" data-go="reviews">☷ مراجعة الكشوف<small>مراجعة واعتماد الكشوف</small></button><button class="quick-action" data-go="students">♧ الطلاب<small>بيانات الطلاب والفصول</small></button><button class="quick-action" data-go="reports">▥ التقارير والإحصائيات<small>متابعة المؤشرات والتقارير</small></button></div></section><section class="section-box"><h3>ملخص الجلسة</h3><div class="info-list"><div class="info-row"><span>حالة الحساب</span><strong>نشط ومصرح</strong></div><div class="info-row"><span>الصلاحية</span><strong>${roleNames[currentProfile.role]}</strong></div><div class="info-row"><span>تاريخ اليوم</span><strong id="todayLabel">—</strong></div><div class="info-row"><span>العام الدراسي</span><strong>2026/2027</strong></div></div><div class="status-line"><span class="dot"></span>جلسة الدخول نشطة</div></section></div><section class="section-box"><h3>سلامة البيانات</h3><p>تعرض هذه اللوحة أرقامًا من قاعدة البيانات وفق صلاحيات القراءة الحالية. لا توجد بيانات تجريبية، ولا يتم تعديل أو حذف أي سجل تلقائيًا. حماية البيانات الفعلية تعتمد على سياسات RLS في Supabase، وليس على إخفاء عناصر الواجهة فقط.</p><div id="statsWarning" class="warn hidden"></div></section>`;document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.go)));$('todayLabel').textContent=new Intl.DateTimeFormat('ar-EG',{dateStyle:'full'}).format(new Date());
  loadStats();
+ if(['system_admin','principal'].includes(currentProfile.role))loadOperationalReadiness();
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function countRows(table){const{count,error}=await supabase.from(table).select('*',{count:'exact',head:true});if(error)throw error;return count??0;}
@@ -201,6 +202,26 @@ async function loadStats(){
  const failed=[];
  for(const[table,target]of items){try{$(target).textContent=String(await countRows(table));}catch(e){$(target).textContent='—';failed.push(table);console.warn('Stats read failed for '+table,e.message);}}
  if(failed.length){$('statsWarning').classList.remove('hidden');$('statsWarning').textContent='تعذر قراءة بعض الإحصائيات ('+failed.join('، ')+'). قد تكون سياسات RLS أو صلاحيات القراءة بحاجة إلى مراجعة. لم يتم تجاوز أي سياسة وصول.';}
+}
+async function loadOperationalReadiness(){
+ const host=$('statsWarning')?.parentElement;
+ if(!host)return;
+ const box=document.createElement('section');
+ box.className='section-box';
+ box.innerHTML='<h3>جاهزية التشغيل</h3><p>مؤشرات إدارية مباشرة تساعد على تجهيز التشغيل دون إنشاء حسابات أو تكليفات تلقائيًا.</p><div id="readinessState" class="data-count">جارٍ فحص التكليفات...</div>';
+ host.insertAdjacentElement('afterend',box);
+ try{
+  const[{data:classes,error:cError},{data:assignments,error:aError},{data:officers,error:oError}]=await Promise.all([
+   supabase.from('classes').select('id').eq('is_active',true),
+   supabase.from('class_assignments').select('class_id'),
+   supabase.from('profiles').select('id').eq('role','class_officer').eq('is_active',true)
+  ]);
+  if(cError)throw cError;if(aError)throw aError;if(oError)throw oError;
+  const total=(classes||[]).length,assigned=new Set((assignments||[]).map(x=>x.class_id));
+  const uncovered=(classes||[]).filter(c=>!assigned.has(c.id)).length;
+  const active=(officers||[]).length;
+  $('readinessState').innerHTML='<div class="stats" style="margin-top:12px"><div class="stat"><div class="stat-label">الفصول النشطة</div><div class="stat-value">'+total+'</div></div><div class="stat"><div class="stat-label">مسؤولو الفصول النشطون</div><div class="stat-value">'+active+'</div></div><div class="stat"><div class="stat-label">فصول بلا تكليف</div><div class="stat-value">'+uncovered+'</div></div></div><div class="warn">'+(uncovered?'يلزم اعتماد حسابات مسؤولي الفصول وتوزيع التكليفات قبل بدء التسجيل التشغيلي.':'تم تغطية الفصول النشطة بتكليفات مسجلة.')+' لا تُنشأ حسابات أو تكليفات تلقائيًا.</div>';
+ }catch(e){$('readinessState').textContent='تعذر تحميل مؤشرات الجاهزية وفق صلاحيات الحساب. لم يتم تجاوز أي سياسة وصول.';console.warn('Operational readiness failed',e.message);}
 }
 const pages={
  users:['المستخدمون والصلاحيات','عرض الحسابات الإدارية وحالتها وفق صلاحيات قاعدة البيانات.',''],
