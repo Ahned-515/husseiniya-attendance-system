@@ -97,6 +97,42 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
 .data-count{font-size:11px;color:var(--muted);margin-top:10px}
 .data-error{background:#fff0ed;border:1px solid #f0c9c1;color:#963b2e;border-radius:10px;padding:12px;font-size:12px;line-height:1.8}
 
+
+/* Final responsive polish — presentation only; database and workflows unchanged */
+:root{color-scheme:light}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d2b36b;outline-offset:2px}
+.nav-btn{min-height:43px}
+.data-table-wrap{max-height:68vh;overscroll-behavior:contain}
+.data-table thead th{position:sticky;top:0;z-index:1;box-shadow:0 1px 0 #e6eaf0}
+.data-table tbody tr:nth-child(even){background:#fbfcfe}
+.data-table tbody tr:hover{background:#fff9e9}
+.data-toolbar input,.data-toolbar select{flex:1 1 220px;min-height:43px}
+.data-count{font-weight:bold;padding:5px 2px}
+.section-box{scroll-margin-top:86px}
+@media(min-width:851px){
+ .sidebar{position:sticky;top:68px;height:calc(100vh - 68px);overflow-y:auto;align-self:start}
+ .nav-btn{min-height:44px}
+}
+@media(max-width:850px){
+ .sidebar.mobile-open{max-height:52vh;overflow-y:auto}
+ .sidebar.mobile-open .nav-btn{flex:1 1 calc(50% - 8px);justify-content:flex-start}
+ .data-table-wrap{max-height:62vh}
+}
+@media(max-width:520px){
+ .top-brand small{display:none}
+ .user-area{gap:6px}
+ .logout{padding:7px 9px}
+ .app-shell-banner{font-size:11px}
+ .data-toolbar{display:grid;grid-template-columns:1fr}
+ .data-toolbar input,.data-toolbar select{width:100%;min-width:0}
+ .section-box{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
+
+.data-table select,.data-table input{min-width:115px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:11px}.data-table input{min-width:140px}.data-actions{display:flex;gap:6px;flex-wrap:wrap}.action-btn{border:1px solid #d8e0eb;border-radius:8px;padding:7px 9px;background:#f4f7fb;color:#20385f;font-size:11px}.action-btn.approve{background:#e6f3eb;border-color:#c4e3d0;color:#176b49}.action-btn.reject{background:#f8e8e6;border-color:#edc9c3;color:#a83232}.action-btn:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -125,6 +161,8 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
    <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>التقارير والإحصائيات</button>
    <button class="nav-btn" data-page="assistant"><span class="nav-icon">✧</span>مساعد الحسينية الذكي</button>
    <button class="nav-btn" data-page="audit"><span class="nav-icon">◷</span>سجل العمليات</button>
+   <button class="nav-btn" data-page="class-performance"><span class="nav-icon">▦</span>متابعة أداء الفصول</button>
+   <button class="nav-btn" data-page="notifications"><span class="nav-icon">✉</span>الإشعارات الداخلية</button>
    <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>الإعدادات</button>
    <div class="side-note">الوصول مخصص للحسابات الإدارية النشطة. تخضع بيانات الطلاب لسياسات قاعدة البيانات وصلاحيات كل مستخدم.</div>
   </aside>
@@ -139,14 +177,14 @@ const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 const allowedRoles=new Set(['system_admin','principal','attendance_officer','class_officer']);
 const roleNames={system_admin:'مدير النظام',principal:'مدير المدرسة',attendance_officer:'مسؤول الغياب',class_officer:'مسؤول الفصل'};
-const roleMenus={system_admin:['dashboard','users','classes','students','attendance','reviews','reports','assistant','audit','settings'],principal:['dashboard','classes','students','attendance','reviews','reports','assistant','audit'],attendance_officer:['dashboard','classes','students','attendance','reviews','reports','assistant'],class_officer:['dashboard','students','attendance','assistant']};
+const roleMenus={system_admin:['dashboard','users','classes','students','attendance','reviews','reports','assistant','audit','class-performance','notifications','settings'],principal:['dashboard','classes','students','attendance','reviews','reports','assistant','audit','class-performance','notifications'],attendance_officer:['dashboard','classes','students','attendance','reviews','reports','assistant','class-performance','notifications'],class_officer:['dashboard','students','attendance','assistant','class-performance','notifications']};
 let currentProfile=null;
 function message(text,type='bad'){$('msg').textContent=text;$('msg').className='note show '+type}
 function showLogin(){ $('appView').style.display='none';$('loginView').style.display='grid'; }
 function showApp(){ $('loginView').style.display='none';$('appView').style.display='block'; }
 function applyRoleMenu(){const allowed=roleMenus[currentProfile.role]||[];document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.toggle('hidden',!allowed.includes(b.dataset.page));});}
 async function getAuthorizedProfile(user){
- const{data:profile,error}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',user.id).maybeSingle();
+ const{data:profile,error}=await supabase.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
  if(error||!profile)throw new Error('تعذر قراءة ملف الصلاحيات. راجع مسؤول قاعدة البيانات.');
  if(!allowedRoles.has(profile.role)||profile.is_active!==true)throw new Error('الحساب غير مصرح له بالدخول أو غير نشط.');
  return profile;
@@ -155,6 +193,7 @@ function renderDashboard(){
  $('pageTitle').textContent='لوحة التحكم الرئيسية';$('pageSubtitle').textContent='نظرة عامة على نظام الحضور والغياب المدرسي.';
  $('pageContent').innerHTML=`<section class="welcome"><h3>مرحبًا، ${escapeHtml(currentProfile.full_name||'مسؤول النظام')}</h3><p>تم تسجيل الدخول بنجاح بصلاحية ${roleNames[currentProfile.role]}. من هنا يمكنك الوصول إلى وحدات النظام المتاحة لحسابك. بعض الوحدات ما زالت قيد التجهيز ولن تنفذ عمليات على البيانات قبل اكتمال الربط الآمن.</p></section><section class="stats"><div class="stat"><div class="stat-label">الفصول المسجلة</div><div class="stat-value" id="statClasses">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">الطلاب المسجلون</div><div class="stat-value" id="statStudents">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">جلسات الحضور</div><div class="stat-value" id="statSessions">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div><div class="stat"><div class="stat-label">حسابات المسؤولين</div><div class="stat-value" id="statUsers">—</div><div class="stat-foot">قراءة مباشرة من قاعدة البيانات</div></div></section><div class="dashboard-grid"><section class="section-box"><h3>الوصول السريع</h3><p>انتقل مباشرة إلى الوحدة المطلوبة.</p><div class="quick-grid"><button class="quick-action" data-go="attendance">✓ الحضور والغياب<small>وحدة تسجيل ومتابعة الحضور</small></button><button class="quick-action" data-go="reviews">☷ مراجعة الكشوف<small>مراجعة واعتماد الكشوف</small></button><button class="quick-action" data-go="students">♧ الطلاب<small>بيانات الطلاب والفصول</small></button><button class="quick-action" data-go="reports">▥ التقارير والإحصائيات<small>متابعة المؤشرات والتقارير</small></button></div></section><section class="section-box"><h3>ملخص الجلسة</h3><div class="info-list"><div class="info-row"><span>حالة الحساب</span><strong>نشط ومصرح</strong></div><div class="info-row"><span>الصلاحية</span><strong>${roleNames[currentProfile.role]}</strong></div><div class="info-row"><span>تاريخ اليوم</span><strong id="todayLabel">—</strong></div><div class="info-row"><span>العام الدراسي</span><strong>2026/2027</strong></div></div><div class="status-line"><span class="dot"></span>جلسة الدخول نشطة</div></section></div><section class="section-box"><h3>سلامة البيانات</h3><p>تعرض هذه اللوحة أرقامًا من قاعدة البيانات وفق صلاحيات القراءة الحالية. لا توجد بيانات تجريبية، ولا يتم تعديل أو حذف أي سجل تلقائيًا. حماية البيانات الفعلية تعتمد على سياسات RLS في Supabase، وليس على إخفاء عناصر الواجهة فقط.</p><div id="statsWarning" class="warn hidden"></div></section>`;document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.go)));$('todayLabel').textContent=new Intl.DateTimeFormat('ar-EG',{dateStyle:'full'}).format(new Date());
  loadStats();
+ if(['system_admin','principal'].includes(currentProfile.role))loadOperationalReadiness();
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function countRows(table){const{count,error}=await supabase.from(table).select('*',{count:'exact',head:true});if(error)throw error;return count??0;}
@@ -164,15 +203,37 @@ async function loadStats(){
  for(const[table,target]of items){try{$(target).textContent=String(await countRows(table));}catch(e){$(target).textContent='—';failed.push(table);console.warn('Stats read failed for '+table,e.message);}}
  if(failed.length){$('statsWarning').classList.remove('hidden');$('statsWarning').textContent='تعذر قراءة بعض الإحصائيات ('+failed.join('، ')+'). قد تكون سياسات RLS أو صلاحيات القراءة بحاجة إلى مراجعة. لم يتم تجاوز أي سياسة وصول.';}
 }
+async function loadOperationalReadiness(){
+ const host=$('statsWarning')?.parentElement;
+ if(!host)return;
+ const box=document.createElement('section');
+ box.className='section-box';
+ box.innerHTML='<h3>جاهزية التشغيل</h3><p>مؤشرات إدارية مباشرة تساعد على تجهيز التشغيل دون إنشاء حسابات أو تكليفات تلقائيًا.</p><div id="readinessState" class="data-count">جارٍ فحص التكليفات...</div>';
+ host.insertAdjacentElement('afterend',box);
+ try{
+  const[{data:classes,error:cError},{data:assignments,error:aError},{data:officers,error:oError}]=await Promise.all([
+   supabase.from('classes').select('id').eq('is_active',true),
+   supabase.from('class_assignments').select('class_id'),
+   supabase.from('profiles').select('id').eq('role','class_officer').eq('is_active',true)
+  ]);
+  if(cError)throw cError;if(aError)throw aError;if(oError)throw oError;
+  const total=(classes||[]).length,assigned=new Set((assignments||[]).map(x=>x.class_id));
+  const uncovered=(classes||[]).filter(c=>!assigned.has(c.id)).length;
+  const active=(officers||[]).length;
+  $('readinessState').innerHTML='<div class="stats" style="margin-top:12px"><div class="stat"><div class="stat-label">الفصول النشطة</div><div class="stat-value">'+total+'</div></div><div class="stat"><div class="stat-label">مسؤولو الفصول النشطون</div><div class="stat-value">'+active+'</div></div><div class="stat"><div class="stat-label">فصول بلا تكليف</div><div class="stat-value">'+uncovered+'</div></div></div><div class="warn">'+(uncovered?'يلزم اعتماد حسابات مسؤولي الفصول وتوزيع التكليفات قبل بدء التسجيل التشغيلي.':'تم تغطية الفصول النشطة بتكليفات مسجلة.')+' لا تُنشأ حسابات أو تكليفات تلقائيًا.</div>';
+ }catch(e){$('readinessState').textContent='تعذر تحميل مؤشرات الجاهزية وفق صلاحيات الحساب. لم يتم تجاوز أي سياسة وصول.';console.warn('Operational readiness failed',e.message);}
+}
 const pages={
- users:['المستخدمون والصلاحيات','إدارة حسابات المسؤولين وتعيين الأدوار.','تعرض هذه الوحدة حاليًا صفحة تعريفية فقط. لم يتم تفعيل إنشاء المستخدمين أو تعديل أدوارهم من المتصفح؛ يجب تنفيذ ذلك عبر إجراء إداري آمن والتحقق من سياسات RLS.'],
- classes:['الفصول الدراسية','إدارة الصفوف والفصول الدراسية.','واجهة إدارة الفصول لم تُربط بعد بمخطط الجدول وسياسات الصلاحيات. لم يتم إجراء أي تعديل على بيانات الفصول.'],
- students:['الطلاب','بيانات الطلاب وربط كل طالب بفصله الدراسي.','واجهة الطلاب لم تُربط بعد بمخطط البيانات الفعلي. ستظل بيانات الطلاب غير معروضة حتى التحقق من صلاحيات الوصول وتحديد الحقول المطلوبة.'],
- attendance:['الحضور والغياب','تسجيل الحضور اليومي ومتابعة حالات الغياب والتأخير.','تسجيل الحضور غير مفعّل في هذه النسخة. لن يتم تسجيل أي حضور أو غياب قبل تجهيز دورة الاعتماد وصلاحيات مسؤولي الفصول.'],
- reviews:['مراجعة الكشوف','مراجعة واعتماد كشوف الفصول.','مسار المراجعة والاعتماد لم يُفعّل بعد. لا توجد كشوف فعلية معروضة في هذه الصفحة.'],
- reports:['التقارير والإحصائيات','تقارير الحضور والغياب والتنبيهات.','سيتم تفعيل التقارير بعد ربطها بمخطط سجلات الحضور والتحقق من صلاحيات كل دور.'],
- audit:['سجل العمليات','متابعة التغييرات والإجراءات الإدارية.','سجل العمليات غير معروض حتى تحديد الحقول المسموح بها. لا يتم كشف بيانات تدقيق حساسة في هذه المرحلة.'],
- settings:['الإعدادات','إعدادات النظام والمدرسة.','إعدادات النظام للعرض حاليًا؛ لم يتم توفير تغييرات إدارية من الواجهة بعد.'],
+ users:['المستخدمون والصلاحيات','عرض الحسابات الإدارية وحالتها وفق صلاحيات قاعدة البيانات.',''],
+ classes:['الفصول الدراسية','عرض الفصول المسجلة وحالتها.',''],
+ students:['الطلاب','البحث في الطلاب المسجلين وتصفية النتائج حسب الفصل.',''],
+ attendance:['الحضور والغياب','متابعة جلسات الحضور المسجلة وحالاتها.',''],
+ reviews:['مراجعة الكشوف','متابعة الكشوف المرسلة للمراجعة والاعتماد.',''],
+ reports:['التقارير والإحصائيات','ملخصات الحضور والغياب من السجلات المعتمدة.',''],
+ audit:['سجل العمليات','عرض أحدث الأحداث الإدارية المسموح بها.',''],
+ settings:['الإعدادات','معلومات النظام وحالة الوحدات.',''],
+ 'class-performance':['متابعة أداء الفصول','مؤشرات أعداد الطلاب والجلسات المعتمدة لكل فصل.',''],
+ notifications:['الإشعارات الداخلية','الإشعارات الموجهة إلى حسابك الإداري.',''],
  profile:['حسابي','بيانات الحساب والصلاحية الحالية.','']
 };
 
@@ -191,20 +252,190 @@ async function renderClasses(){
  }catch(e){console.error('Classes read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الفصول. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
 }
 async function renderStudents(){
- dataShell('الطلاب','عرض أسماء الطلاب والفصول المرتبطة بهم وفق صلاحيات حسابك.');
+ dataShell('الطلاب','عرض أسماء الطلاب وأرقام أولياء الأمور وفق صلاحيات حسابك.');
  const area=$('dataArea');
  try{
-  const[{data:students,error:sError},{data:classes,error:cError}]=await Promise.all([
+  const[{data:students,error:sError},{data:classes,error:cError},{data:guardianContacts,error:gError}]=await Promise.all([
    supabase.from('students').select('id,full_name,student_code,class_id,is_active,classes(class_name,grade_level)').order('full_name'),
-   supabase.from('classes').select('id,class_name,grade_level,class_number').order('grade_level').order('class_number')
+   supabase.from('classes').select('id,class_name,grade_level,class_number').order('grade_level').order('class_number'),
+   supabase.from('student_guardian_contacts').select('student_id,phone,verification_status')
   ]);
-  if(sError)throw sError;if(cError)throw cError;
-  if(!students?.length){area.innerHTML='<div class="empty-state"><div class="big">♧</div><h3>لا توجد أسماء طلاب مسجلة حتى الآن</h3><p>جدول الطلاب فارغ أو لا توجد سجلات متاحة لحسابك. لم تتم إضافة أسماء أو بيانات افتراضية.</p></div>';return;}
-  area.innerHTML='<div class="data-toolbar"><input id="studentSearch" type="search" placeholder="ابحث باسم الطالب أو كوده..." aria-label="بحث عن طالب"><select id="studentClassFilter" aria-label="تصفية حسب الفصل"><option value="">كل الفصول المتاحة</option>'+(classes||[]).map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.class_name)+' · '+escapeHtml(c.grade_level)+'</option>').join('')+'</select></div><div class="data-count" id="studentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>كود الطالب</th><th>الصف</th><th>الفصل</th><th>الحالة</th></tr></thead><tbody id="studentsRows"></tbody></table></div>';
+  if(sError)throw sError;if(cError)throw cError;if(gError)throw gError;
+  if(!students?.length){area.innerHTML='<div class="empty-state"><div class="big">♧</div><h3>لا توجد أسماء طلاب مسجلة حتى الآن</h3><p>لا توجد سجلات متاحة لحسابك.</p></div>';return;}
+  const contactMap=new Map((guardianContacts||[]).map(x=>[x.student_id,x]));
+  area.innerHTML='<div class="data-toolbar"><input id="studentSearch" type="search" placeholder="ابحث باسم الطالب أو كوده..." aria-label="بحث عن طالب"><select id="studentClassFilter" aria-label="تصفية حسب الفصل"><option value="">كل الفصول المتاحة</option>'+(classes||[]).map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.class_name)+' · '+escapeHtml(c.grade_level)+'</option>').join('')+'</select></div><div class="data-count" id="studentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>كود الطالب</th><th>الصف</th><th>الفصل</th><th>هاتف ولي الأمر</th><th>حالة الرقم</th><th>حالة الطالب</th></tr></thead><tbody id="studentsRows"></tbody></table></div>';
   const search=$('studentSearch'),filter=$('studentClassFilter'),rows=$('studentsRows'),count=$('studentCount');
-  const draw=()=>{const q=search.value.trim().toLocaleLowerCase('ar');const cls=filter.value;const visible=students.filter(st=>(!cls||st.class_id===cls)&&(!q||String(st.full_name||'').toLocaleLowerCase('ar').includes(q)||String(st.student_code||'').toLocaleLowerCase('ar').includes(q)));rows.innerHTML=visible.map(st=>'<tr><td>'+escapeHtml(st.full_name)+'</td><td>'+escapeHtml(st.student_code||'—')+'</td><td>'+escapeHtml(st.classes?.grade_level||'—')+'</td><td>'+escapeHtml(st.classes?.class_name||'—')+'</td><td><span class="state-pill '+(st.is_active?'state-on':'state-off')+'">'+(st.is_active?'نشط':'غير نشط')+'</span></td></tr>').join('');count.textContent='عدد النتائج: '+visible.length+' من '+students.length;};
+  const draw=()=>{const q=search.value.trim().toLocaleLowerCase('ar');const cls=filter.value;const visible=students.filter(st=>(!cls||st.class_id===cls)&&(!q||String(st.full_name||'').toLocaleLowerCase('ar').includes(q)||String(st.student_code||'').toLocaleLowerCase('ar').includes(q)));rows.innerHTML=visible.map(st=>{const c=contactMap.get(st.id);return '<tr><td>'+escapeHtml(st.full_name)+'</td><td>'+escapeHtml(st.student_code||'—')+'</td><td>'+escapeHtml(st.classes?.grade_level||'—')+'</td><td>'+escapeHtml(st.classes?.class_name||'—')+'</td><td>'+escapeHtml(c?.phone||'—')+'</td><td>'+escapeHtml(c?.verification_status==='confirmed'?'مؤكد':c?'يحتاج مراجعة':'غير مستخرج')+'</td><td><span class="state-pill '+(st.is_active?'state-on':'state-off')+'">'+(st.is_active?'نشط':'غير نشط')+'</span></td></tr>';}).join('');count.textContent='عدد النتائج: '+visible.length+' من '+students.length;};
   search.addEventListener('input',draw);filter.addEventListener('change',draw);draw();
- }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو الفصول المرتبطة. راجع صلاحيات القراءة وسياسات RLS. لم يتم تجاوز أي صلاحية.</div>';}
+ }catch(e){console.error('Students read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الطلاب أو أرقام أولياء الأمور. راجع صلاحيات القراءة وسياسات RLS.</div>';}
+}
+
+
+async function renderUsers(){
+ dataShell('المستخدمون والتكليفات','مراجعة الحسابات الإدارية وتوزيع مسؤولي الفصول. هذه الصفحة للقراءة فقط؛ لا تغيّر الأدوار أو التكليفات.');
+ const area=$('dataArea');
+ try{
+  const[{data:users,error:uError},{data:assignments,error:aError},{data:classes,error:cError}]=await Promise.all([
+   supabase.from('profiles').select('id,full_name,role,is_active,created_at').order('created_at',{ascending:false}).limit(200),
+   supabase.from('class_assignments').select('id,class_id,user_id,created_at').order('created_at',{ascending:false}).limit(500),
+   supabase.from('classes').select('id,grade_level,class_name,class_number,is_active').order('grade_level').order('class_number')
+  ]);
+  if(uError)throw uError;if(aError)throw aError;if(cError)throw cError;
+  const rows=users||[],links=assignments||[],rooms=classes||[];
+  const userMap=new Map(rows.map(u=>[u.id,u])),assignedClasses=new Set(links.map(x=>x.class_id));
+  area.innerHTML='<div class="stats" style="margin:12px 0"><div class="stat"><div class="stat-label">الحسابات الإدارية</div><div class="stat-value">'+rows.length+'</div></div><div class="stat"><div class="stat-label">الحسابات النشطة</div><div class="stat-value">'+rows.filter(u=>u.is_active).length+'</div></div><div class="stat"><div class="stat-label">مسؤولو الفصول النشطون</div><div class="stat-value">'+rows.filter(u=>u.is_active&&u.role==='class_officer').length+'</div></div><div class="stat"><div class="stat-label">تكليفات الفصول</div><div class="stat-value">'+links.length+'</div></div></div>'+
+  '<h3 style="margin-top:22px">الحسابات والصلاحيات</h3><div class="data-toolbar"><input id="userSearch" type="search" placeholder="ابحث باسم المسؤول..." aria-label="بحث عن مسؤول"></div><div class="data-count" id="userCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th>تاريخ الإنشاء</th></tr></thead><tbody id="userRows"></tbody></table></div>'+
+  '<h3 style="margin-top:24px">توزيع مسؤولي الفصول</h3><p>يعرض التكليفات المسجلة فعليًا، ويظهر الفصول التي لا يوجد لها مسؤول مكلف.</p><div class="data-toolbar"><input id="assignmentSearch" type="search" placeholder="ابحث بالفصل أو اسم المسؤول..." aria-label="بحث في التكليفات"></div><div class="data-count" id="assignmentCount"></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>الصف</th><th>الفصل</th><th>المسؤول المكلف</th><th>حالة الحساب</th><th>تاريخ التكليف</th></tr></thead><tbody id="assignmentRows"></tbody></table></div>'+
+  '<div class="warn">التكليفات معروضة كما هي في قاعدة البيانات. لم تتم إضافة أو حذف أو تغيير أي تكليف، ولم يتم إنشاء حسابات جديدة. يجب اعتماد أسماء الموظفين إداريًا قبل تفعيل أي تعديل.</div>';
+  const eligible=rows.filter(u=>u.is_active&&u.role==='class_officer');
+  area.insertAdjacentHTML('afterbegin','<section class="section-box" style="margin:12px 0"><h3>إدارة تكليف مسؤول فصل</h3><p>يُسمح بتكليف الحسابات النشطة ذات دور مسؤول الفصل فقط. كل تغيير يسجل في سجل العمليات.</p><div class="data-toolbar"><select id="assignClass" aria-label="اختيار الفصل">'+rooms.filter(c=>c.is_active).map(c=>'<option value="'+c.id+'">'+escapeHtml((c.grade_level||'')+' · '+c.class_name)+'</option>').join('')+'</select><select id="assignUser" aria-label="اختيار مسؤول الفصل">'+eligible.map(u=>'<option value="'+u.id+'">'+escapeHtml(u.full_name)+'</option>').join('')+'</select><button id="assignAdd" class="action-btn" type="button">إضافة التكليف</button><button id="assignRemove" class="action-btn" type="button">إلغاء التكليف المحدد</button></div><div id="assignMessage" class="data-count"></div></section>');
+  const assignClass=$('assignClass'),assignUser=$('assignUser'),assignAdd=$('assignAdd'),assignRemove=$('assignRemove');
+  if(!rooms.some(c=>c.is_active)){assignAdd.disabled=true;assignRemove.disabled=true;}
+  if(!eligible.length){assignUser.innerHTML='<option value="">لا يوجد مسؤول فصل نشط</option>';assignAdd.disabled=true;assignRemove.disabled=true;$('assignMessage').textContent='لا توجد حسابات بدور مسؤول الفصل. أضف حسابًا إداريًا معتمدًا لهذا الدور أولًا.';}
+  const runAssignment=async action=>{if(!assignClass.value||!assignUser.value)return;const button=action==='assign'?assignAdd:assignRemove;button.disabled=true;try{const{data,error}=await supabase.rpc('manage_class_assignment',{p_action:action,p_class_id:assignClass.value,p_user_id:assignUser.value});if(error)throw error;if(data?.success!==true)throw new Error('لم يؤكد الخادم نجاح العملية');$('assignMessage').textContent=action==='assign'?'تم تسجيل التكليف وتوثيقه.':'تم إلغاء التكليف وتوثيق العملية.';await renderUsers();}catch(err){$('assignMessage').textContent='تعذر تنفيذ العملية: '+(err.message||'تحقق من الصلاحيات والاختيارات.');button.disabled=false;}};
+  assignAdd.addEventListener('click',()=>runAssignment('assign'));
+  assignRemove.addEventListener('click',()=>{if(confirm('تأكيد إلغاء تكليف المسؤول بهذا الفصل؟'))runAssignment('unassign');});
+  const drawUsers=()=>{const q=$('userSearch').value.trim().toLocaleLowerCase('ar');const visible=rows.filter(u=>String(u.full_name||'').toLocaleLowerCase('ar').includes(q));$('userRows').innerHTML=visible.map(u=>'<tr><td>'+escapeHtml(u.full_name||'—')+'</td><td>'+escapeHtml(roleNames[u.role]||u.role)+'</td><td><span class="state-pill '+(u.is_active?'state-on':'state-off')+'">'+(u.is_active?'نشط':'غير نشط')+'</span></td><td>'+escapeHtml(u.created_at?new Date(u.created_at).toLocaleDateString('ar-EG'):'—')+'</td></tr>').join('');$('userCount').textContent='نتائج الحسابات: '+visible.length+' من '+rows.length;};
+  const drawAssignments=()=>{const q=$('assignmentSearch').value.trim().toLocaleLowerCase('ar');const list=rooms.flatMap(c=>{const assigned=links.filter(x=>x.class_id===c.id);return assigned.length?assigned.map(a=>({c,u:userMap.get(a.user_id),a})):[{c,u:null,a:null}];}).filter(x=>[x.c.class_name,x.c.grade_level,x.u?.full_name].some(v=>String(v||'').toLocaleLowerCase('ar').includes(q)));$('assignmentRows').innerHTML=list.map(x=>'<tr><td>'+escapeHtml(x.c.grade_level||'—')+'</td><td>'+escapeHtml(x.c.class_name||'—')+'</td><td>'+escapeHtml(x.u?.full_name||'غير مكلّف')+'</td><td>'+(x.u?'<span class="state-pill '+(x.u.is_active?'state-on':'state-off')+'">'+(x.u.is_active?'نشط':'غير نشط')+'</span>':'—')+'</td><td>'+escapeHtml(x.a?.created_at?new Date(x.a.created_at).toLocaleDateString('ar-EG'):'—')+'</td></tr>').join('');$('assignmentCount').textContent='الفصول/التكليفات المعروضة: '+list.length+' · فصول بلا تكليف: '+rooms.filter(c=>!assignedClasses.has(c.id)).length;};
+  $('userSearch').addEventListener('input',drawUsers);$('assignmentSearch').addEventListener('input',drawAssignments);drawUsers();drawAssignments();
+ }catch(e){console.warn('Users and assignments read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الحسابات أو التكليفات وفق سياسات RLS. لم يتم تجاوز أي صلاحية أو إجراء تعديل على البيانات.</div>';}
+}
+async function renderAttendance(){
+ dataShell('تسجيل الحضور والغياب','اختر الفصل والتاريخ، ثم حدّد حالة كل طالب قبل الحفظ أو الإرسال للمراجعة.');
+ const area=$('dataArea');
+ const role=currentProfile?.role;
+ try{
+  let classesQuery=supabase.from('classes').select('id,class_name,grade_level').eq('is_active',true).order('grade_level').order('class_name');
+  if(role==='class_officer'){
+   const{data:assignments,error:assignError}=await supabase.from('class_assignments').select('class_id').eq('user_id',currentProfile.id);
+   if(assignError)throw assignError;
+   const ids=(assignments||[]).map(x=>x.class_id);
+   classesQuery=ids.length?classesQuery.in('id',ids):classesQuery.eq('id','00000000-0000-0000-0000-000000000000');
+  }
+  const{data:classes,error}=await classesQuery;if(error)throw error;
+  area.innerHTML='<div class="data-toolbar"><select id="attClass"><option value="">اختر الفصل</option>'+(classes||[]).map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><input id="attDate" type="date" value="'+new Date().toLocaleDateString('en-CA')+'"><button class="primary" id="attLoad" type="button" style="width:auto;margin:0;padding:11px 18px">فتح كشف الفصل</button></div><div id="attendanceWorkspace"><div class="empty-state"><div class="big">✓</div><h3>ابدأ باختيار الفصل والتاريخ</h3><p>سيتم تحميل الطلاب المسجلين فعليًا في الفصل المختار.</p></div></div>';
+  $('attLoad').addEventListener('click',loadAttendanceClass);
+ }catch(e){console.warn('Attendance setup failed',e);area.innerHTML='<div class="data-error">تعذر تجهيز كشف الحضور حسب صلاحيات حسابك.</div>';}
+}
+async function loadAttendanceClass(){
+ const classId=$('attClass')?.value,date=$('attDate')?.value,workspace=$('attendanceWorkspace');
+ if(!classId||!date){workspace.innerHTML='<div class="data-error">اختر الفصل والتاريخ أولًا.</div>';return;}
+ workspace.innerHTML='<div class="data-count">جارٍ تحميل أسماء الطلاب...</div>';
+ try{
+  const[{data:students,error:sError},{data:sessions,error:aError}]=await Promise.all([
+   supabase.from('students').select('id,full_name,student_code').eq('class_id',classId).eq('is_active',true).order('full_name'),
+   supabase.from('attendance_sessions').select('id,status,notes,attendance_records(student_id,status,note)').eq('class_id',classId).eq('attendance_date',date).maybeSingle()
+  ]);
+  if(sError)throw sError;if(aError)throw aError;
+  if(!students?.length){workspace.innerHTML='<div class="empty-state"><h3>لا يوجد طلاب نشطون في هذا الفصل</h3></div>';return;}
+  const session=sessions||null,locked=session&&['submitted','attendance_reviewed','approved'].includes(session.status);
+  const existing=new Map((session?.attendance_records||[]).map(x=>[x.student_id,x]));
+  const statusNames={present:'حاضر',absent:'غائب',late:'متأخر',excused:'بعذر'};
+  const labels={draft:'مسودة قابلة للتعديل',submitted:'مرسل للمراجعة',attendance_reviewed:'تمت المراجعة',approved:'معتمد',rejected:'معاد للتصحيح'};
+  workspace.innerHTML='<div class="app-shell-banner"><span>عدد الطلاب: <b>'+students.length+'</b></span><span class="state-pill '+(session?.status==='approved'?'state-on':'')+'">'+(session?escapeHtml(labels[session.status]||session.status):'كشف جديد')+'</span></div><div class="data-toolbar"><input id="attSearch" type="search" placeholder="ابحث باسم الطالب..." aria-label="بحث عن طالب"><button type="button" class="plain" id="attAllPresent" '+(locked?'disabled':'')+'>تحديد الكل حاضر</button></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>م</th><th>اسم الطالب</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>'+students.map((s,i)=>{const old=existing.get(s.id);return '<tr data-student-row data-name="'+escapeHtml(s.full_name.toLowerCase())+'"><td>'+(i+1)+'</td><td>'+escapeHtml(s.full_name)+'</td><td><select class="att-status" data-student="'+s.id+'" '+(locked?'disabled':'')+'>'+Object.entries(statusNames).map(([v,n])=>'<option value="'+v+'" '+((old?.status||'present')===v?'selected':'')+'>'+n+'</option>').join('')+'</select></td><td><input class="att-note" data-student="'+s.id+'" value="'+escapeHtml(old?.note||'')+'" maxlength="250" placeholder="اختياري" '+(locked?'disabled':'')+'></td></tr>';}).join('')+'</tbody></table></div><div class="data-toolbar"><button class="primary" id="attSave" type="button" style="width:auto;margin:0;padding:12px 18px" '+(locked?'disabled':'')+'>حفظ مسودة</button><button class="primary" id="attSubmit" type="button" style="width:auto;margin:0;padding:12px 18px;background:#176b49" '+(locked?'disabled':'')+'>حفظ وإرسال للمراجعة</button></div><div id="attFeedback" class="note" role="status"></div>';
+  $('attSearch').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-student-row]').forEach(row=>row.style.display=row.dataset.name.includes(q)?'':'none');});
+  $('attAllPresent').addEventListener('click',()=>document.querySelectorAll('.att-status').forEach(s=>s.value='present'));
+  $('attSave').addEventListener('click',()=>saveAttendance('save',students));
+  $('attSubmit').addEventListener('click',()=>saveAttendance('submit',students));
+ }catch(e){console.warn('Attendance load failed',e);workspace.innerHTML='<div class="data-error">تعذر تحميل كشف الطلاب أو جلسة اليوم.</div>';}
+}
+async function saveAttendance(action,students){
+ const feedback=$('attFeedback');const buttons=[$('attSave'),$('attSubmit')];buttons.forEach(b=>b.disabled=true);
+ try{
+  const records=students.map(s=>({student_id:s.id,status:document.querySelector('.att-status[data-student="'+s.id+'"]')?.value||'present',note:document.querySelector('.att-note[data-student="'+s.id+'"]')?.value.trim()||null}));
+  const{data,error}=await supabase.rpc('manage_attendance_session',{p_action:action,p_class_id:$('attClass').value,p_attendance_date:$('attDate').value,p_records:records,p_notes:null});
+  if(error)throw error;
+  feedback.textContent=action==='submit'?'تم حفظ الكشف وإرساله للمراجعة بنجاح.':'تم حفظ مسودة الكشف بنجاح.';
+  feedback.className='note show good';
+  await loadAttendanceClass();
+ }catch(e){console.error('Attendance save failed',e);feedback.textContent=e.message||'تعذر حفظ الكشف. راجع الصلاحيات وحالة الجلسة.';feedback.className='note show bad';}
+ finally{buttons.forEach(b=>b.disabled=false);}
+}
+async function renderReviews(){
+ dataShell('مراجعة الكشوف','مسؤول الغياب يراجع الكشوف، ومدير المدرسة يعتمدها أو يعيدها للتصحيح.');
+ const area=$('dataArea'),role=currentProfile?.role;
+ try{
+  const{data,error}=await supabase.from('attendance_sessions').select('id,class_id,attendance_date,status,notes,classes(class_name,grade_level),attendance_records(count)').in('status',['submitted','attendance_reviewed','rejected']).order('attendance_date',{ascending:false}).limit(200);
+  if(error)throw error;
+  const rows=data||[],labels={submitted:'بانتظار مراجعة مسؤول الغياب',attendance_reviewed:'بانتظار اعتماد المدير',rejected:'معاد للتصحيح'};
+  const canReview=['attendance_officer','system_admin'].includes(role),canDecide=['principal','system_admin'].includes(role);
+  area.innerHTML=(rows.length?'<div class="data-count">الكشوف المعروضة: '+rows.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الصف</th><th>الفصل</th><th>عدد السجلات</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+escapeHtml(s.attendance_date)+'</td><td>'+escapeHtml(s.classes?.grade_level||'—')+'</td><td>'+escapeHtml(s.classes?.class_name||'—')+'</td><td>'+escapeHtml(s.attendance_records?.[0]?.count??0)+'</td><td><span class="state-pill '+(s.status==='rejected'?'state-off':'')+'">'+escapeHtml(labels[s.status]||s.status)+'</span></td><td><div class="data-actions">'+(canReview&&s.status==='submitted'?'<button type="button" class="action-btn" data-att-action="review" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">اعتماد المراجعة</button>':'')+(canDecide&&s.status==='attendance_reviewed'?'<button type="button" class="action-btn approve" data-att-action="approve" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">اعتماد نهائي</button><button type="button" class="action-btn reject" data-att-action="reject" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">إعادة للتصحيح</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty-state"><div class="big">☷</div><h3>لا توجد كشوف معلقة</h3><p>ستظهر هنا الكشوف التي تم إرسالها للمراجعة.</p></div>');
+  area.querySelectorAll('[data-att-action]').forEach(btn=>btn.addEventListener('click',async()=>{const action=btn.dataset.attAction;let notes=null;if(action==='reject'){notes=prompt('اكتب سبب إعادة الكشف للتصحيح:');if(!notes?.trim())return;}btn.disabled=true;try{const{error}=await supabase.rpc('manage_attendance_session',{p_action:action,p_class_id:btn.dataset.class,p_attendance_date:btn.dataset.date,p_records:[],p_notes:notes});if(error)throw error;await renderReviews();}catch(e){alert(e.message||'تعذر تنفيذ الإجراء.');btn.disabled=false;}}));
+ }catch(e){console.warn('Reviews failed',e);area.innerHTML='<div class="data-error">تعذر تحميل كشوف المراجعة. تأكد من صلاحيات الدور.</div>';}
+}
+async function renderReports(){
+ dataShell('التقارير والإحصائيات','تقارير يومية وشهرية من كشوف الحضور المعتمدة فقط، مع متابعة تكرار الغياب والتأخير دون إصدار عقوبات تلقائية.');
+ const area=$('dataArea');
+ try{
+  const[{data:sessions,error:aError},{data:classes,error:cError},{data:students,error:sError}]=await Promise.all([
+   supabase.from('attendance_sessions').select('id,attendance_date,class_id,classes(class_name,grade_level),attendance_records(student_id,status)').eq('status','approved').order('attendance_date',{ascending:false}).limit(1000),
+   supabase.from('classes').select('id,class_name,grade_level').order('grade_level').order('class_number'),
+   supabase.from('students').select('id,full_name,student_code,class_id,is_active').eq('is_active',true).limit(2000)
+  ]);
+  if(aError)throw aError;if(cError)throw cError;if(sError)throw sError;
+  const allSessions=sessions||[],allClasses=classes||[],allStudents=students||[];
+  area.innerHTML='<div class="data-toolbar"><label style="margin:0">من تاريخ<input id="reportFrom" type="date"></label><label style="margin:0">إلى تاريخ<input id="reportTo" type="date"></label><select id="reportClass"><option value="">كل الفصول</option>'+allClasses.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><button id="reportExport" class="action-btn" type="button">تصدير ملخص الفصول CSV</button><button id="studentReportExport" class="action-btn" type="button">تصدير متابعة الطلاب CSV</button></div><div id="reportResults"></div>';
+  const draw=()=>{
+   const from=$('reportFrom').value,to=$('reportTo').value,cls=$('reportClass').value;
+   const filtered=allSessions.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)&&(!cls||x.class_id===cls));
+   const totals={present:0,absent:0,late:0,excused:0},perClass=new Map(),perStudent=new Map();
+   filtered.forEach(x=>{const key=x.class_id;if(!perClass.has(key))perClass.set(key,{name:(x.classes?.grade_level||'')+' · '+(x.classes?.class_name||'—'),sessions:0,present:0,absent:0,late:0,excused:0});const row=perClass.get(key);row.sessions++;(x.attendance_records||[]).forEach(r=>{if(Object.hasOwn(totals,r.status)){totals[r.status]++;row[r.status]++;}if(r.status==='absent'||r.status==='late'){const sid=r.student_id;if(!perStudent.has(sid))perStudent.set(sid,{absent:0,late:0});perStudent.get(sid)[r.status]++;}});});
+   const total=Object.values(totals).reduce((a,b)=>a+b,0),pct=total?Math.round(totals.present/total*100):0,studentMap=new Map(allStudents.map(s=>[s.id,s]));
+   const studentRows=[...perStudent.entries()].map(([id,v])=>({s:studentMap.get(id),absent:v.absent,late:v.late})).filter(x=>x.s).sort((a,b)=>b.absent-a.absent||b.late-a.late);
+   $('reportResults').innerHTML='<section class="stats"><div class="stat"><div class="stat-label">الكشوف المعتمدة</div><div class="stat-value">'+filtered.length+'</div></div><div class="stat"><div class="stat-label">حضور</div><div class="stat-value">'+totals.present+'</div></div><div class="stat"><div class="stat-label">غياب</div><div class="stat-value">'+totals.absent+'</div></div><div class="stat"><div class="stat-label">تأخير</div><div class="stat-value">'+totals.late+'</div></div></section><section class="section-box"><h3>ملخص الفترة المحددة</h3><div class="info-list"><div class="info-row"><span>إجمالي الحالات</span><strong>'+total+'</strong></div><div class="info-row"><span>نسبة الحضور</span><strong>'+pct+'%</strong></div><div class="info-row"><span>حالات بعذر</span><strong>'+totals.excused+'</strong></div></div></section><h3 style="margin-top:22px">ملخص الفصول</h3><div class="data-table-wrap"><table class="data-table"><thead><tr><th>الفصل</th><th>الكشوف</th><th>حضور</th><th>غياب</th><th>تأخير</th><th>بعذر</th></tr></thead><tbody>'+[...perClass.values()].map(x=>'<tr><td>'+escapeHtml(x.name)+'</td><td>'+x.sessions+'</td><td>'+x.present+'</td><td>'+x.absent+'</td><td>'+x.late+'</td><td>'+x.excused+'</td></tr>').join('')+'</tbody></table></div><h3 style="margin-top:22px">متابعة تكرار الغياب والتأخير</h3><p class="data-count">يعرض الطلاب الذين سُجلت لهم حالة غياب أو تأخير واحدة على الأقل ضمن الفترة المختارة. هذه مؤشرات متابعة وليست إنذارات أو قرارات فصل.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>اسم الطالب</th><th>الفصل</th><th>مرات الغياب</th><th>مرات التأخير</th></tr></thead><tbody>'+studentRows.map(x=>{const c=allClasses.find(z=>z.id===x.s.class_id);return '<tr><td>'+escapeHtml(x.s.full_name)+'</td><td>'+escapeHtml(c?(c.grade_level+' · '+c.class_name):'—')+'</td><td>'+x.absent+'</td><td>'+x.late+'</td></tr>';}).join('')+'</tbody></table></div>'+(filtered.length?'':'<div class="empty-state"><div class="big">▥</div><h3>لا توجد كشوف معتمدة ضمن الاختيار</h3><p>ستظهر المؤشرات بعد اعتماد كشوف الحضور.</p></div>');
+   window.__husseiniyaReportExport=[...perClass.values()];window.__husseiniyaStudentReportExport=studentRows.map(x=>{const c=allClasses.find(z=>z.id===x.s.class_id);return {name:x.s.full_name,className:c?(c.grade_level+' · '+c.class_name):'—',absent:x.absent,late:x.late};});
+  };
+  const downloadCsv=(rows,headers,filename)=>{const csv=headers.join(',')+'\n'+rows.map(x=>x.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);};
+  ['reportFrom','reportTo','reportClass'].forEach(id=>$(id).addEventListener('change',draw));
+  $('reportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaReportExport||[]).map(x=>[x.name,x.sessions,x.present,x.absent,x.late,x.excused]),['الفصل','الكشوف','حضور','غياب','تأخير','بعذر'],'تقارير-الفصول-2026-2027.csv'));
+  $('studentReportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaStudentReportExport||[]).map(x=>[x.name,x.className,x.absent,x.late]),['اسم الطالب','الفصل','مرات الغياب','مرات التأخير'],'متابعة-غياب-الطلاب-2026-2027.csv'));
+  const now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);$('reportFrom').value=monthStart.getFullYear()+'-'+String(monthStart.getMonth()+1).padStart(2,'0')+'-01';$('reportTo').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');draw();
+ }catch(e){console.warn('Reports read failed',e);area.innerHTML='<div class="data-error">تعذر حساب التقارير أو متابعة الطلاب وفق صلاحيات القراءة. لم يتم تجاوز سياسات RLS.</div>';}
+}
+async function renderAudit(){
+ dataShell('سجل العمليات','سجل تدقيقي للعمليات التي سمحت قاعدة البيانات بعرضها لحسابك. السجل للقراءة فقط.');
+ const area=$('dataArea');
+ try{
+  const{data,error}=await supabase.from('audit_logs').select('id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(200);
+  if(error)throw error;
+  const rows=data||[];
+  area.innerHTML='<div class="data-toolbar"><input id="auditSearch" type="search" placeholder="ابحث بالإجراء أو نوع السجل أو المعرّف..." aria-label="بحث في سجل العمليات"><span class="data-count">آخر '+rows.length+' عملية متاحة</span></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ والوقت</th><th>الإجراء</th><th>نوع السجل</th><th>المعرّف</th><th>التفاصيل</th></tr></thead><tbody id="auditRows"></tbody></table></div><div id="auditCount" class="data-count"></div>';
+  const draw=()=>{const q=$('auditSearch').value.trim().toLocaleLowerCase('ar');const visible=rows.filter(x=>[x.action,x.entity_type,x.entity_id].some(v=>String(v||'').toLocaleLowerCase('ar').includes(q)));$('auditRows').innerHTML=visible.map(x=>'<tr><td>'+escapeHtml(new Date(x.created_at).toLocaleString('ar-EG'))+'</td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml(x.entity_type)+'</td><td>'+escapeHtml(x.entity_id||'—')+'</td><td><details><summary>عرض</summary><pre style="white-space:pre-wrap;max-width:260px;direction:ltr;text-align:left">'+escapeHtml(JSON.stringify(x.details??{},null,2))+'</pre></details></td></tr>').join('');$('auditCount').textContent='نتائج البحث: '+visible.length;};
+  $('auditSearch').addEventListener('input',draw);draw();
+  if(!rows.length)area.insertAdjacentHTML('beforeend','<div class="empty-state"><div class="big">◷</div><h3>لا توجد عمليات مسجلة</h3><p>ستظهر الأحداث عند تنفيذ العمليات الإدارية المعتمدة.</p></div>');
+ }catch(e){console.warn('Audit read failed',e);area.innerHTML='<div class="data-error">تعذر عرض سجل العمليات. راجع صلاحيات حسابك وسياسات RLS.</div>';}
+}
+async function renderClassPerformance(){
+ dataShell('متابعة أداء الفصول','مقارنة أعداد الطلاب والجلسات المعتمدة بحسب الفصل.');
+ const area=$('dataArea');
+ try{
+  const[{data:classes,error:cError},{data:students,error:sError},{data:sessions,error:aError}]=await Promise.all([
+   supabase.from('classes').select('id,class_name,grade_level,is_active').order('grade_level').order('class_name'),
+   supabase.from('students').select('id,class_id,is_active'),
+   supabase.from('attendance_sessions').select('class_id,status').eq('status','approved')
+  ]);
+  if(cError)throw cError;if(sError)throw sError;if(aError)throw aError;
+  const rows=(classes||[]).map(c=>({c,count:(students||[]).filter(s=>s.class_id===c.id&&s.is_active).length,approved:(sessions||[]).filter(s=>s.class_id===c.id).length}));
+  area.innerHTML='<div class="data-count">الفصول المتاحة: '+rows.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>الصف</th><th>الفصل</th><th>الطلاب النشطون</th><th>جلسات معتمدة</th><th>الحالة</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(x.c.grade_level)+'</td><td>'+escapeHtml(x.c.class_name)+'</td><td>'+x.count+'</td><td>'+x.approved+'</td><td><span class="state-pill '+(x.c.is_active?'state-on':'state-off')+'">'+(x.c.is_active?'نشط':'غير نشط')+'</span></td></tr>').join('')+'</tbody></table></div>';
+ }catch(e){console.warn('Class performance failed',e);area.innerHTML='<div class="data-error">تعذر تحميل مؤشرات الفصول وفق صلاحيات حسابك.</div>';}
+}
+async function renderNotifications(){
+ dataShell('مركز الإشعارات','تابع تنبيهات حسابك، وحدد الإشعارات كمقروءة. لا تظهر إلا الإشعارات التي تسمح بها صلاحيات حسابك.');
+ const area=$('dataArea'),uid=currentProfile?.id;
+ try{
+  if(!uid)throw new Error('تعذر تحديد الحساب الحالي.');
+  const{data,error}=await supabase.from('notifications').select('id,title,body,is_read,created_at').eq('recipient_user_id',uid).order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=data||[],unread=rows.filter(n=>!n.is_read).length;
+  area.innerHTML='<div class="data-toolbar"><span class="data-count">إجمالي الإشعارات: '+rows.length+' · غير المقروء: '+unread+'</span><button class="action-btn" id="enableBrowserNotifications" type="button">تفعيل تنبيهات هذا الجهاز</button>'+(unread?'<button class="action-btn" id="markAllRead" type="button">تحديد الكل كمقروء</button>':'')+'</div>'+(rows.length?rows.map(n=>'<article class="section-box" style="margin-top:10px"><div class="module-header"><h3>'+escapeHtml(n.title)+'</h3><span class="state-pill '+(n.is_read?'state-on':'')+'">'+(n.is_read?'مقروء':'جديد')+'</span></div><p>'+escapeHtml(n.body)+'</p><div class="data-toolbar"><span class="data-count">'+escapeHtml(new Date(n.created_at).toLocaleString('ar-EG'))+'</span>'+(n.is_read?'':'<button class="action-btn" type="button" data-read-id="'+n.id+'">تحديد كمقروء</button>')+'</div></article>').join(''):'<div class="empty-state"><div class="big">✉</div><h3>لا توجد إشعارات</h3><p>ستظهر هنا الإشعارات الموجهة إلى حسابك.</p></div>');
+  $('enableBrowserNotifications')?.addEventListener('click',enableBrowserNotifications);\n  const mark=async ids=>{const{error}=await supabase.from('notifications').update({is_read:true}).eq('recipient_user_id',uid).in('id',ids).eq('is_read',false);if(error)throw error;await renderNotifications();};
+  area.querySelectorAll('[data-read-id]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await mark([b.dataset.readId]);}catch(e){alert('تعذر تحديث الإشعار: '+(e.message||''));b.disabled=false;}}));
+  $('markAllRead')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;try{await mark(rows.filter(n=>!n.is_read).map(n=>n.id));}catch(err){alert('تعذر تحديث الإشعارات: '+(err.message||''));b.disabled=false;}});
+ }catch(e){console.warn('Notifications failed',e);area.innerHTML='<div class="data-error">تعذر تحميل الإشعارات أو تحديثها وفق صلاحيات حسابك. لم يتم تجاوز سياسات RLS.</div>';}
+}
+function renderSettings(){
+ dataShell('الإعدادات','معلومات تشغيلية ثابتة؛ تعديل إعدادات النظام غير متاح في هذه المرحلة.');
+ $('dataArea').innerHTML='<div class="info-list"><div class="info-row"><span>اسم المدرسة</span><strong>مدرسة الحسينية الثانوية العسكرية</strong></div><div class="info-row"><span>العام الدراسي</span><strong>2026/2027</strong></div><div class="info-row"><span>قاعدة البيانات</span><strong>Supabase · متصلة عند توفر الشبكة</strong></div><div class="info-row"><span>دخول أولياء الأمور</span><strong>غير متاح</strong></div><div class="info-row"><span>العمل دون إنترنت</span><strong>عرض واجهة التطبيق فقط؛ المزامنة تحتاج اتصالًا</strong></div></div><div class="warn">لم يتم تفعيل تعديل الإعدادات أو النسخ الاحتياطي من هذه الواجهة. لا تضع مفاتيح سرية أو كلمات مرور في المتصفح.</div>';
 }
 
 
@@ -246,14 +477,13 @@ async function renderAssistant(){
 
 function openPage(page){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- if(page==='classes'){renderClasses();return;}
- if(page==='students'){renderStudents();return;}
- if(page==='assistant'){renderAssistant();return;}
- if(page==='dashboard'){renderDashboard();return;}
- const p=pages[page];$('pageTitle').textContent=p[0];$('pageSubtitle').textContent=p[1];
- $('pageContent').innerHTML='<section class="section-box"><div class="module-header"><h3>'+escapeHtml(p[0])+'</h3><span class="module-state">قيد التجهيز الآمن</span></div><p>'+escapeHtml(p[2])+'</p><div class="module-steps"><div class="module-step"><b>1 · مراجعة الصلاحيات</b>تحديد ما يمكن لكل دور الاطلاع عليه وتنفيذه.</div><div class="module-step"><b>2 · ربط قاعدة البيانات</b>مطابقة الحقول الفعلية وسياسات RLS قبل التشغيل.</div><div class="module-step"><b>3 · اختبار واعتماد</b>اختبار السيناريوهات قبل تفعيل العمليات الحقيقية.</div></div><div class="warn">هذه الوحدة غير تشغيلية حتى الآن. لن يتم عرض بيانات وهمية أو تنفيذ عمليات غير مكتملة على قاعدة البيانات.</div></section>';
+ const routes={dashboard:renderDashboard,classes:renderClasses,students:renderStudents,users:renderUsers,attendance:renderAttendance,reviews:renderReviews,reports:renderReports,audit:renderAudit,'class-performance':renderClassPerformance,notifications:renderNotifications,settings:renderSettings,assistant:renderAssistant};
+ const allowed=roleMenus[currentProfile?.role]||[];
+ if(!allowed.includes(page)&&page!=='dashboard'){ $('pageTitle').textContent='غير مصرح';$('pageSubtitle').textContent='هذه الوحدة غير متاحة لصلاحية حسابك.';$('pageContent').innerHTML='<div class="data-error">لا تملك صلاحية فتح هذه الصفحة.</div>';return;}
+ const route=routes[page];if(route){route();return;}
+ $('pageTitle').textContent='صفحة غير متاحة';$('pageSubtitle').textContent='تعذر فتح الوحدة المطلوبة.';$('pageContent').innerHTML='<div class="data-error">الوحدة غير معروفة.</div>';
 }
-document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{openPage(b.dataset.page);$('sidebar')?.classList.remove('mobile-open');}));
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{openPage(b.dataset.page);document.querySelector('.sidebar')?.classList.remove('mobile-open');}));
 
 function renderProfile(){
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
@@ -263,8 +493,64 @@ function renderProfile(){
 }
 $('profileBtn').addEventListener('click',renderProfile);
 
+const WEB_PUSH_VAPID_PUBLIC_KEY='BBz90qCE7WB3_BLth-2t9wjVIcMi1m0clyj5RYg3u6Md2Lu33VOnhXqAi7upGU7caOdT1-gTspOLLz6wN6vzgT4';
+function urlBase64ToUint8Array(value){
+ const padding='='.repeat((4-value.length%4)%4);
+ const base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(base64);
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function enableBrowserNotifications(){
+ try{
+  if(!currentProfile)throw new Error('سجّل الدخول أولًا.');
+  if(!('Notification' in window)||!('PushManager' in window)||!('serviceWorker' in navigator)){
+   throw new Error('هذا المتصفح لا يدعم إشعارات Push. حدّث المتصفح أو افتح التطبيق من متصفح مدعوم.');
+  }
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات. فعّل إذن الإشعارات من إعدادات الموقع.');
+  const registration=await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription){
+   subscription=await registration.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey:urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY)
+   });
+  }
+  const serialized=subscription.toJSON();
+  if(!serialized.endpoint||!serialized.keys?.p256dh||!serialized.keys?.auth){
+   throw new Error('تعذر قراءة بيانات اشتراك الإشعارات من المتصفح.');
+  }
+  const row={
+   user_id:currentProfile.id,
+   endpoint:serialized.endpoint,
+   p256dh:serialized.keys.p256dh,
+   auth_secret:serialized.keys.auth,
+   expiration_time:subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,
+   last_seen_at:new Date().toISOString()
+  };
+  const{error}=await supabase.from('web_push_subscriptions').upsert(row,{onConflict:'endpoint'});
+  if(error)throw error;
+  alert('تم تسجيل هذا الجهاز لاستقبال إشعارات المدرسة. ستصل الإشعارات عند إرسالها من النظام، حتى عندما يكون الموقع مغلقًا، إذا كان المتصفح يدعم ذلك.');
+ }catch(error){
+  console.error('Web Push setup failed:',error);
+  alert(error?.message||'تعذر تفعيل إشعارات هذا الجهاز.');
+ }
+}
+async function removeWebPushSubscription(){
+ try{
+  if(!currentProfile||!('serviceWorker' in navigator))return;
+  const registration=await navigator.serviceWorker.ready;
+  const subscription=await registration.pushManager.getSubscription();
+  if(subscription){
+   await supabase.from('web_push_subscriptions').delete()
+    .eq('user_id',currentProfile.id).eq('endpoint',subscription.endpoint);
+   await subscription.unsubscribe();
+  }
+ }catch(error){console.warn('Could not remove this device push subscription:',error?.message);}
+}
 async function enterApp(user){
  currentProfile=await getAuthorizedProfile(user);
+ applyRoleMenu();
  $('userLabel').textContent=(currentProfile.full_name||user.email)+' · '+roleNames[currentProfile.role];
  showApp();openPage('dashboard');
 }
@@ -275,7 +561,7 @@ $('loginForm').addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='تسجيل الدخول';}
 });
 $('reset').addEventListener('click',async()=>{const email=$('email').value.trim().toLowerCase();if(!email){message('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)message(error.message);else message('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');});
-$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();currentProfile=null;showLogin();});
+$('logout').addEventListener('click',async()=>{await removeWebPushSubscription();await supabase.auth.signOut();currentProfile=null;showLogin();});
 const mobileMenu=$('mobileMenu');mobileMenu.addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('mobile-open'));
 function updateConnection(){const el=$('connectionState');if(!el)return;const online=navigator.onLine;el.classList.toggle('offline',!online);el.innerHTML='<i></i>'+(online?'متصل بالإنترنت':'غير متصل · يلزم الاتصال لتسجيل الدخول ومزامنة البيانات');}
 window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);updateConnection();
