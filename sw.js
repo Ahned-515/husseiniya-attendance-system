@@ -1,4 +1,4 @@
-var CACHE_NAME = 'husseiniya-attendance-shell-v7';
+var CACHE_NAME = 'husseiniya-attendance-shell-v8';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './assets/school-icon.svg'];
 
 self.addEventListener('install', function (event) {
@@ -91,6 +91,10 @@ self.addEventListener('push', function (event) {
       body: payload.body || 'لديك إشعار جديد.',
       icon: './assets/school-icon.svg',
       badge: './assets/school-icon.svg',
+      silent: false,
+      vibrate: [200, 100, 200],
+      requireInteraction: true,
+      timestamp: Date.now(),
       data: { url: payload.url || './' }
     })
   );
