@@ -493,49 +493,66 @@ function renderProfile(){
 }
 $('profileBtn').addEventListener('click',renderProfile);
 
-let notificationPollTimer=null;
-let notificationCursor=null;
-async function pollBrowserNotifications(){
- if(!currentProfile || !('Notification' in window) || Notification.permission!=='granted' || !navigator.serviceWorker)return;
- try{
-  const uid=currentProfile.id;
-  if(!notificationCursor){
-   const saved=localStorage.getItem('attendance-notification-cursor:'+uid);
-   notificationCursor=saved||new Date().toISOString();
-   localStorage.setItem('attendance-notification-cursor:'+uid,notificationCursor);
-   return;
-  }
-  const{data,error}=await supabase.from('notifications').select('id,title,body,created_at').eq('recipient_user_id',uid).gt('created_at',notificationCursor).order('created_at',{ascending:true}).limit(20);
-  if(error)throw error;
-  for(const n of (data||[])){
-   const reg=await navigator.serviceWorker.ready;
-   await reg.showNotification(n.title,{body:n.body,icon:'./assets/school-icon.svg',badge:'./assets/school-icon.svg',tag:'attendance-'+n.id,data:{url:'./'}});
-   if(n.created_at>notificationCursor)notificationCursor=n.created_at;
-  }
-  if(data?.length)localStorage.setItem('attendance-notification-cursor:'+uid,notificationCursor);
- }catch(e){console.warn('Browser notification polling failed:',e.message);}
-}
-function startBrowserNotificationPolling(){
- if(notificationPollTimer)clearInterval(notificationPollTimer);
- notificationCursor=null;
- if('Notification' in window && Notification.permission==='granted'){
-  pollBrowserNotifications();
-  notificationPollTimer=setInterval(pollBrowserNotifications,30000);
- }
+const WEB_PUSH_VAPID_PUBLIC_KEY='BBz90qCE7WB3_BLth-2t9wjVIcMi1m0clyj5RYg3u6Md2Lu33VOnhXqAi7upGU7caOdT1-gTspOLLz6wN6vzgT4';
+function urlBase64ToUint8Array(value){
+ const padding='='.repeat((4-value.length%4)%4);
+ const base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(base64);
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
 }
 async function enableBrowserNotifications(){
- if(!('Notification' in window)){alert('هذا المتصفح لا يدعم إشعارات المتصفح.');return;}
- const permission=await Notification.requestPermission();
- if(permission==='granted'){
-  startBrowserNotificationPolling();
-  alert('تم تفعيل تنبيهات المتصفح لهذا الجهاز. ستصل أثناء تشغيل الموقع أو وجوده في الخلفية.');
- }else alert('لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات الموقع في المتصفح.');
+ try{
+  if(!currentProfile)throw new Error('سجّل الدخول أولًا.');
+  if(!('Notification' in window)||!('PushManager' in window)||!('serviceWorker' in navigator)){
+   throw new Error('هذا المتصفح لا يدعم إشعارات Push. حدّث المتصفح أو افتح التطبيق من متصفح مدعوم.');
+  }
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات. فعّل إذن الإشعارات من إعدادات الموقع.');
+  const registration=await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription){
+   subscription=await registration.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey:urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY)
+   });
+  }
+  const serialized=subscription.toJSON();
+  if(!serialized.endpoint||!serialized.keys?.p256dh||!serialized.keys?.auth){
+   throw new Error('تعذر قراءة بيانات اشتراك الإشعارات من المتصفح.');
+  }
+  const row={
+   user_id:currentProfile.id,
+   endpoint:serialized.endpoint,
+   p256dh:serialized.keys.p256dh,
+   auth_secret:serialized.keys.auth,
+   expiration_time:subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,
+   last_seen_at:new Date().toISOString()
+  };
+  const{error}=await supabase.from('web_push_subscriptions').upsert(row,{onConflict:'endpoint'});
+  if(error)throw error;
+  alert('تم تسجيل هذا الجهاز لاستقبال إشعارات المدرسة. ستصل الإشعارات عند إرسالها من النظام، حتى عندما يكون الموقع مغلقًا، إذا كان المتصفح يدعم ذلك.');
+ }catch(error){
+  console.error('Web Push setup failed:',error);
+  alert(error?.message||'تعذر تفعيل إشعارات هذا الجهاز.');
+ }
+}
+async function removeWebPushSubscription(){
+ try{
+  if(!currentProfile||!('serviceWorker' in navigator))return;
+  const registration=await navigator.serviceWorker.ready;
+  const subscription=await registration.pushManager.getSubscription();
+  if(subscription){
+   await supabase.from('web_push_subscriptions').delete()
+    .eq('user_id',currentProfile.id).eq('endpoint',subscription.endpoint);
+   await subscription.unsubscribe();
+  }
+ }catch(error){console.warn('Could not remove this device push subscription:',error?.message);}
 }
 async function enterApp(user){
  currentProfile=await getAuthorizedProfile(user);
  applyRoleMenu();
  $('userLabel').textContent=(currentProfile.full_name||user.email)+' · '+roleNames[currentProfile.role];
- showApp();openPage('dashboard');startBrowserNotificationPolling();
+ showApp();openPage('dashboard');
 }
 $('loginForm').addEventListener('submit',async event=>{
  event.preventDefault();const button=$('submit');button.disabled=true;button.textContent='جارٍ التحقق...';$('msg').className='note';
@@ -544,7 +561,7 @@ $('loginForm').addEventListener('submit',async event=>{
  finally{button.disabled=false;button.textContent='تسجيل الدخول';}
 });
 $('reset').addEventListener('click',async()=>{const email=$('email').value.trim().toLowerCase();if(!email){message('اكتب البريد الإلكتروني أولًا ثم اضغط نسيت كلمة المرور.');return;}const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)message(error.message);else message('إذا كان البريد مسجلًا، فستصلك رسالة استعادة كلمة المرور.','good');});
-$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();currentProfile=null;showLogin();});
+$('logout').addEventListener('click',async()=>{await removeWebPushSubscription();await supabase.auth.signOut();currentProfile=null;showLogin();});
 const mobileMenu=$('mobileMenu');mobileMenu.addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('mobile-open'));
 function updateConnection(){const el=$('connectionState');if(!el)return;const online=navigator.onLine;el.classList.toggle('offline',!online);el.innerHTML='<i></i>'+(online?'متصل بالإنترنت':'غير متصل · يلزم الاتصال لتسجيل الدخول ومزامنة البيانات');}
 window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);updateConnection();
