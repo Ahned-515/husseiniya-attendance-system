@@ -131,6 +131,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
 
+
+.data-table select,.data-table input{min-width:115px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:11px}.data-table input{min-width:140px}.data-actions{display:flex;gap:6px;flex-wrap:wrap}.action-btn{border:1px solid #d8e0eb;border-radius:8px;padding:7px 9px;background:#f4f7fb;color:#20385f;font-size:11px}.action-btn.approve{background:#e6f3eb;border-color:#c4e3d0;color:#176b49}.action-btn.reject{background:#f8e8e6;border-color:#edc9c3;color:#a83232}.action-btn:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -259,25 +261,67 @@ async function renderUsers(){
  }catch(e){console.warn('Users read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل المستخدمين. قد لا تسمح صلاحيات حسابك بعرض هذه البيانات.</div>';}
 }
 async function renderAttendance(){
- dataShell('الحضور والغياب','جلسات الحضور المحفوظة في قاعدة البيانات؛ هذه الصفحة للمتابعة فقط في المرحلة الحالية.');
+ dataShell('تسجيل الحضور والغياب','اختر الفصل والتاريخ، ثم حدّد حالة كل طالب قبل الحفظ أو الإرسال للمراجعة.');
  const area=$('dataArea');
+ const role=currentProfile?.role;
  try{
-  const{data,error}=await supabase.from('attendance_sessions').select('id,attendance_date,status,submitted_at,reviewed_at,approved_at,classes(class_name,grade_level),attendance_records(count)').order('attendance_date',{ascending:false}).limit(200);
+  let classesQuery=supabase.from('classes').select('id,class_name,grade_level').eq('is_active',true).order('grade_level').order('class_name');
+  if(role==='class_officer'){
+   const{data:assignments,error:assignError}=await supabase.from('class_assignments').select('class_id').eq('user_id',currentProfile.id);
+   if(assignError)throw assignError;
+   const ids=(assignments||[]).map(x=>x.class_id);
+   classesQuery=ids.length?classesQuery.in('id',ids):classesQuery.eq('id','00000000-0000-0000-0000-000000000000');
+  }
+  const{data:classes,error}=await classesQuery;if(error)throw error;
+  area.innerHTML='<div class="data-toolbar"><select id="attClass"><option value="">اختر الفصل</option>'+(classes||[]).map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><input id="attDate" type="date" value="'+new Date().toLocaleDateString('en-CA')+'"><button class="primary" id="attLoad" type="button" style="width:auto;margin:0;padding:11px 18px">فتح كشف الفصل</button></div><div id="attendanceWorkspace"><div class="empty-state"><div class="big">✓</div><h3>ابدأ باختيار الفصل والتاريخ</h3><p>سيتم تحميل الطلاب المسجلين فعليًا في الفصل المختار.</p></div></div>';
+  $('attLoad').addEventListener('click',loadAttendanceClass);
+ }catch(e){console.warn('Attendance setup failed',e);area.innerHTML='<div class="data-error">تعذر تجهيز كشف الحضور حسب صلاحيات حسابك.</div>';}
+}
+async function loadAttendanceClass(){
+ const classId=$('attClass')?.value,date=$('attDate')?.value,workspace=$('attendanceWorkspace');
+ if(!classId||!date){workspace.innerHTML='<div class="data-error">اختر الفصل والتاريخ أولًا.</div>';return;}
+ workspace.innerHTML='<div class="data-count">جارٍ تحميل أسماء الطلاب...</div>';
+ try{
+  const[{data:students,error:sError},{data:sessions,error:aError}]=await Promise.all([
+   supabase.from('students').select('id,full_name,student_code').eq('class_id',classId).eq('is_active',true).order('full_name'),
+   supabase.from('attendance_sessions').select('id,status,notes,attendance_records(student_id,status,note)').eq('class_id',classId).eq('attendance_date',date).maybeSingle()
+  ]);
+  if(sError)throw sError;if(aError)throw aError;
+  if(!students?.length){workspace.innerHTML='<div class="empty-state"><h3>لا يوجد طلاب نشطون في هذا الفصل</h3></div>';return;}
+  const session=sessions||null,locked=session&&['submitted','attendance_reviewed','approved'].includes(session.status);
+  const existing=new Map((session?.attendance_records||[]).map(x=>[x.student_id,x]));
+  const statusNames={present:'حاضر',absent:'غائب',late:'متأخر',excused:'بعذر'};
+  const labels={draft:'مسودة قابلة للتعديل',submitted:'مرسل للمراجعة',attendance_reviewed:'تمت المراجعة',approved:'معتمد',rejected:'معاد للتصحيح'};
+  workspace.innerHTML='<div class="app-shell-banner"><span>عدد الطلاب: <b>'+students.length+'</b></span><span class="state-pill '+(session?.status==='approved'?'state-on':'')+'">'+(session?escapeHtml(labels[session.status]||session.status):'كشف جديد')+'</span></div><div class="data-toolbar"><input id="attSearch" type="search" placeholder="ابحث باسم الطالب..." aria-label="بحث عن طالب"><button type="button" class="plain" id="attAllPresent" '+(locked?'disabled':'')+'>تحديد الكل حاضر</button></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>م</th><th>اسم الطالب</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>'+students.map((s,i)=>{const old=existing.get(s.id);return '<tr data-student-row data-name="'+escapeHtml(s.full_name.toLowerCase())+'"><td>'+(i+1)+'</td><td>'+escapeHtml(s.full_name)+'</td><td><select class="att-status" data-student="'+s.id+'" '+(locked?'disabled':'')+'>'+Object.entries(statusNames).map(([v,n])=>'<option value="'+v+'" '+((old?.status||'present')===v?'selected':'')+'>'+n+'</option>').join('')+'</select></td><td><input class="att-note" data-student="'+s.id+'" value="'+escapeHtml(old?.note||'')+'" maxlength="250" placeholder="اختياري" '+(locked?'disabled':'')+'></td></tr>';}).join('')+'</tbody></table></div><div class="data-toolbar"><button class="primary" id="attSave" type="button" style="width:auto;margin:0;padding:12px 18px" '+(locked?'disabled':'')+'>حفظ مسودة</button><button class="primary" id="attSubmit" type="button" style="width:auto;margin:0;padding:12px 18px;background:#176b49" '+(locked?'disabled':'')+'>حفظ وإرسال للمراجعة</button></div><div id="attFeedback" class="note" role="status"></div>';
+  $('attSearch').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-student-row]').forEach(row=>row.style.display=row.dataset.name.includes(q)?'':'none');});
+  $('attAllPresent').addEventListener('click',()=>document.querySelectorAll('.att-status').forEach(s=>s.value='present'));
+  $('attSave').addEventListener('click',()=>saveAttendance('save',students));
+  $('attSubmit').addEventListener('click',()=>saveAttendance('submit',students));
+ }catch(e){console.warn('Attendance load failed',e);workspace.innerHTML='<div class="data-error">تعذر تحميل كشف الطلاب أو جلسة اليوم.</div>';}
+}
+async function saveAttendance(action,students){
+ const feedback=$('attFeedback');const buttons=[$('attSave'),$('attSubmit')];buttons.forEach(b=>b.disabled=true);
+ try{
+  const records=students.map(s=>({student_id:s.id,status:document.querySelector('.att-status[data-student="'+s.id+'"]')?.value||'present',note:document.querySelector('.att-note[data-student="'+s.id+'"]')?.value.trim()||null}));
+  const{data,error}=await supabase.rpc('manage_attendance_session',{p_action:action,p_class_id:$('attClass').value,p_attendance_date:$('attDate').value,p_records:records,p_notes:null});
   if(error)throw error;
-  const rows=data||[];
-  const labels={draft:'مسودة',submitted:'مرسل للمراجعة',attendance_reviewed:'تمت مراجعة الغياب',approved:'معتمد',rejected:'مرفوض'};
-  area.innerHTML='<div class="data-count">عدد الجلسات الظاهرة: '+rows.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الصف</th><th>الفصل</th><th>عدد السجلات</th><th>الحالة</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+escapeHtml(s.attendance_date)+'</td><td>'+escapeHtml(s.classes?.grade_level||'—')+'</td><td>'+escapeHtml(s.classes?.class_name||'—')+'</td><td>'+escapeHtml(s.attendance_records?.[0]?.count??0)+'</td><td><span class="state-pill '+(s.status==='approved'?'state-on':s.status==='rejected'?'state-off':'')+'">'+escapeHtml(labels[s.status]||s.status)+'</span></td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty-state"><div class="big">✓</div><h3>لا توجد جلسات حضور مسجلة</h3><p>قاعدة البيانات لم تُرجع جلسات محفوظة حتى الآن. لن نضيف بيانات تجريبية.</p></div>')+'<div class="warn">أزرار تسجيل الحضور والإرسال والاعتماد لن تُفعّل قبل التحقق من سياسات INSERT وUPDATE ومسار اعتماد آمن؛ سياسات القراءة الحالية وحدها لا تسمح بالكتابة.</div>';
- }catch(e){console.warn('Attendance read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل جلسات الحضور. تحقق من صلاحيات القراءة وسياسات RLS.</div>';}
+  feedback.textContent=action==='submit'?'تم حفظ الكشف وإرساله للمراجعة بنجاح.':'تم حفظ مسودة الكشف بنجاح.';
+  feedback.className='note show good';
+  await loadAttendanceClass();
+ }catch(e){console.error('Attendance save failed',e);feedback.textContent=e.message||'تعذر حفظ الكشف. راجع الصلاحيات وحالة الجلسة.';feedback.className='note show bad';}
+ finally{buttons.forEach(b=>b.disabled=false);}
 }
 async function renderReviews(){
- dataShell('مراجعة الكشوف','الكشوف التي تحتاج إلى متابعة بحسب حالة الجلسة.');
- const area=$('dataArea');
+ dataShell('مراجعة الكشوف','مسؤول الغياب يراجع الكشوف، ومدير المدرسة يعتمدها أو يعيدها للتصحيح.');
+ const area=$('dataArea'),role=currentProfile?.role;
  try{
-  const{data,error}=await supabase.from('attendance_sessions').select('id,attendance_date,status,submitted_at,classes(class_name,grade_level),attendance_records(count)').in('status',['submitted','attendance_reviewed','rejected']).order('attendance_date',{ascending:false}).limit(200);
+  const{data,error}=await supabase.from('attendance_sessions').select('id,class_id,attendance_date,status,notes,classes(class_name,grade_level),attendance_records(count)').in('status',['submitted','attendance_reviewed','rejected']).order('attendance_date',{ascending:false}).limit(200);
   if(error)throw error;
-  const rows=data||[],labels={submitted:'بانتظار المراجعة',attendance_reviewed:'بانتظار الاعتماد',rejected:'معاد للتصحيح'};
-  area.innerHTML='<div class="data-count">الكشوف التي تحتاج متابعة: '+rows.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الصف</th><th>الفصل</th><th>عدد الطلاب المسجلين</th><th>الحالة</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+escapeHtml(s.attendance_date)+'</td><td>'+escapeHtml(s.classes?.grade_level||'—')+'</td><td>'+escapeHtml(s.classes?.class_name||'—')+'</td><td>'+escapeHtml(s.attendance_records?.[0]?.count??0)+'</td><td><span class="state-pill">'+escapeHtml(labels[s.status]||s.status)+'</span></td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty-state"><div class="big">☷</div><h3>لا توجد كشوف معلقة</h3><p>لا توجد جلسات في حالات المراجعة الحالية ضمن السجلات المتاحة لحسابك.</p></div>')+'<div class="warn">الاعتماد وإرجاع الكشف للتصحيح غير مفعلين حتى الآن؛ لم يتم إجراء أي تغيير على حالات الجلسات.</div>';
- }catch(e){console.warn('Reviews read failed',e);area.innerHTML='<div class="data-error">تعذر تحميل كشوف المراجعة. قد تكون الجلسات غير متاحة لهذا الدور.</div>';}
+  const rows=data||[],labels={submitted:'بانتظار مراجعة مسؤول الغياب',attendance_reviewed:'بانتظار اعتماد المدير',rejected:'معاد للتصحيح'};
+  const canReview=['attendance_officer','system_admin'].includes(role),canDecide=['principal','system_admin'].includes(role);
+  area.innerHTML=(rows.length?'<div class="data-count">الكشوف المعروضة: '+rows.length+'</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>الصف</th><th>الفصل</th><th>عدد السجلات</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+rows.map(s=>'<tr><td>'+escapeHtml(s.attendance_date)+'</td><td>'+escapeHtml(s.classes?.grade_level||'—')+'</td><td>'+escapeHtml(s.classes?.class_name||'—')+'</td><td>'+escapeHtml(s.attendance_records?.[0]?.count??0)+'</td><td><span class="state-pill '+(s.status==='rejected'?'state-off':'')+'">'+escapeHtml(labels[s.status]||s.status)+'</span></td><td><div class="data-actions">'+(canReview&&s.status==='submitted'?'<button type="button" class="action-btn" data-att-action="review" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">اعتماد المراجعة</button>':'')+(canDecide&&s.status==='attendance_reviewed'?'<button type="button" class="action-btn approve" data-att-action="approve" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">اعتماد نهائي</button><button type="button" class="action-btn reject" data-att-action="reject" data-class="'+s.class_id+'" data-date="'+s.attendance_date+'">إعادة للتصحيح</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty-state"><div class="big">☷</div><h3>لا توجد كشوف معلقة</h3><p>ستظهر هنا الكشوف التي تم إرسالها للمراجعة.</p></div>');
+  area.querySelectorAll('[data-att-action]').forEach(btn=>btn.addEventListener('click',async()=>{const action=btn.dataset.attAction;let notes=null;if(action==='reject'){notes=prompt('اكتب سبب إعادة الكشف للتصحيح:');if(!notes?.trim())return;}btn.disabled=true;try{const{error}=await supabase.rpc('manage_attendance_session',{p_action:action,p_class_id:btn.dataset.class,p_attendance_date:btn.dataset.date,p_records:[],p_notes:notes});if(error)throw error;await renderReviews();}catch(e){alert(e.message||'تعذر تنفيذ الإجراء.');btn.disabled=false;}}));
+ }catch(e){console.warn('Reviews failed',e);area.innerHTML='<div class="data-error">تعذر تحميل كشوف المراجعة. تأكد من صلاحيات الدور.</div>';}
 }
 async function renderReports(){
  dataShell('التقارير والإحصائيات','إحصائيات محسوبة من سجلات الحضور المعتمدة التي تسمح صلاحيات حسابك بقراءتها.');
