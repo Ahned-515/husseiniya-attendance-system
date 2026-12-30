@@ -418,9 +418,10 @@ async function renderReports(){
   ]);
   if(aError)throw aError;if(cError)throw cError;if(sError)throw sError;
   const allSessions=sessions||[],allClasses=classes||[],allStudents=students||[];
-  area.innerHTML='<div class="data-toolbar"><label style="margin:0">من تاريخ<input id="reportFrom" type="date"></label><label style="margin:0">إلى تاريخ<input id="reportTo" type="date"></label><select id="reportClass"><option value="">كل الفصول</option>'+allClasses.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><button id="reportExport" class="action-btn" type="button">تصدير ملخص الفصول CSV</button><button id="studentReportExport" class="action-btn" type="button">تصدير متابعة الطلاب CSV</button></div><div id="reportResults"></div>';
+  area.innerHTML='<div class="data-toolbar"><label style="margin:0">من تاريخ<input id="reportFrom" type="date"></label><label style="margin:0">إلى تاريخ<input id="reportTo" type="date"></label><select id="reportClass"><option value="">كل الفصول</option>'+allClasses.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><button id="reportToday" class="action-btn" type="button">اليوم</button><button id="reportWeek" class="action-btn" type="button">آخر 7 أيام</button><button id="reportMonth" class="action-btn" type="button">هذا الشهر</button><button id="reportExport" class="action-btn" type="button">تصدير ملخص الفصول CSV</button><button id="studentReportExport" class="action-btn" type="button">تصدير متابعة الطلاب CSV</button></div><div id="reportResults"></div>';
   const draw=()=>{
    const from=$('reportFrom').value,to=$('reportTo').value,cls=$('reportClass').value;
+   if(from&&to&&from>to){$('reportResults').innerHTML='<div class="data-error">تاريخ البداية يجب ألا يكون بعد تاريخ النهاية.</div>';return;}
    const filtered=allSessions.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)&&(!cls||x.class_id===cls));
    const totals={present:0,absent:0,late:0,excused:0},perClass=new Map(),perStudent=new Map();
    filtered.forEach(x=>{const key=x.class_id;if(!perClass.has(key))perClass.set(key,{name:(x.classes?.grade_level||'')+' · '+(x.classes?.class_name||'—'),sessions:0,present:0,absent:0,late:0,excused:0});const row=perClass.get(key);row.sessions++;(x.attendance_records||[]).forEach(r=>{if(Object.hasOwn(totals,r.status)){totals[r.status]++;row[r.status]++;}if(r.status==='absent'||r.status==='late'){const sid=r.student_id;if(!perStudent.has(sid))perStudent.set(sid,{absent:0,late:0});perStudent.get(sid)[r.status]++;}});});
@@ -431,6 +432,11 @@ async function renderReports(){
   };
   const downloadCsv=(rows,headers,filename)=>{const csv=headers.join(',')+'\n'+rows.map(x=>x.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);};
   ['reportFrom','reportTo','reportClass'].forEach(id=>$(id).addEventListener('change',draw));
+  const setReportRange=(start,end)=>{$('reportFrom').value=start;$('reportTo').value=end;draw();};
+  const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  $('reportToday').addEventListener('click',()=>{const d=new Date();setReportRange(dateKey(d),dateKey(d));});
+  $('reportWeek').addEventListener('click',()=>{const end=new Date(),start=new Date();start.setDate(start.getDate()-6);setReportRange(dateKey(start),dateKey(end));});
+  $('reportMonth').addEventListener('click',()=>{const d=new Date();setReportRange(dateKey(new Date(d.getFullYear(),d.getMonth(),1)),dateKey(d));});
   $('reportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaReportExport||[]).map(x=>[x.name,x.sessions,x.present,x.absent,x.late,x.excused]),['الفصل','الكشوف','حضور','غياب','تأخير','بعذر'],'تقارير-الفصول-2026-2027.csv'));
   $('studentReportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaStudentReportExport||[]).map(x=>[x.name,x.className,x.absent,x.late]),['اسم الطالب','الفصل','مرات الغياب','مرات التأخير'],'متابعة-غياب-الطلاب-2026-2027.csv'));
   const now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);$('reportFrom').value=monthStart.getFullYear()+'-'+String(monthStart.getMonth()+1).padStart(2,'0')+'-01';$('reportTo').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');draw();
