@@ -1,31 +1,97 @@
-const CACHE_NAME='husseiniya-attendance-shell-v6';
-const SHELL=['./','./index.html','./manifest.webmanifest','./assets/school-icon.svg'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',event=>{
- const request=event.request;
- if(request.method!=='GET')return;
- const url=new URL(request.url);
- if(url.origin!==self.location.origin)return;
- if(url.pathname.includes('/rest/')||url.pathname.includes('/auth/')||url.pathname.includes('/functions/'))return;
- if(request.mode==='navigate'){event.respondWith(fetch(request).then(response=>{const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put('./index.html',copy));return response;}).catch(()=>caches.match('./index.html')));return;}
- event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;})));
+var CACHE_NAME = 'husseiniya-attendance-shell-v7';
+var SHELL = ['./', './index.html', './manifest.webmanifest', './assets/school-icon.svg'];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(function (cache) { return cache.addAll(SHELL); })
+      .then(function () { return self.skipWaiting(); })
+  );
 });
-self.addEventListener('notificationclick',event=>{
- event.notification.close();
- const target=event.notification.data?.url||'./';
- event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(windows=>{
-  for(const client of windows){if('focus' in client)return client.focus();}
-  return clients.openWindow(target);
- }));
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        if (key !== CACHE_NAME) return caches.delete(key);
+        return Promise.resolve(false);
+      }));
+    }).then(function () { return self.clients.claim(); })
+  );
 });
-self.addEventListener('push',event=>{
- let payload={title:'مدرسة الحسينية الثانوية العسكرية',body:'لديك إشعار جديد.'};
- try{if(event.data)payload={...payload,...event.data.json()};}catch(_){if(event.data)payload.body=event.data.text();}
- event.waitUntil(self.registration.showNotification(payload.title||'إشعار جديد',{
-  body:payload.body||'لديك إشعار جديد.',
-  icon:'./assets/school-icon.svg',
-  badge:'./assets/school-icon.svg',
-  data:{url:payload.url||'./'}
- })));
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+  var url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/rest/') !== -1 ||
+      url.pathname.indexOf('/auth/') !== -1 ||
+      url.pathname.indexOf('/functions/') !== -1) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).then(function (response) {
+        var copy = response.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put('./index.html', copy);
+        });
+        return response;
+      }).catch(function () {
+        return caches.match('./index.html');
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then(function (cached) {
+      if (cached) return cached;
+      return fetch(request).then(function (response) {
+        if (response.ok) {
+          var copy = response.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(request, copy);
+          });
+        }
+        return response;
+      });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var data = event.notification.data || {};
+  var target = data.url || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (windows) {
+      for (var i = 0; i < windows.length; i++) {
+        if ('focus' in windows[i]) return windows[i].focus();
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
+
+self.addEventListener('push', function (event) {
+  var payload = { title: 'مدرسة الحسينية الثانوية العسكرية', body: 'لديك إشعار جديد.' };
+  try {
+    if (event.data) {
+      var incoming = event.data.json();
+      if (incoming.title) payload.title = incoming.title;
+      if (incoming.body) payload.body = incoming.body;
+      if (incoming.url) payload.url = incoming.url;
+    }
+  } catch (error) {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'إشعار جديد', {
+      body: payload.body || 'لديك إشعار جديد.',
+      icon: './assets/school-icon.svg',
+      badge: './assets/school-icon.svg',
+      data: { url: payload.url || './' }
+    })
+  );
 });
