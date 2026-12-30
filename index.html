@@ -360,7 +360,7 @@ async function renderReports(){
   ['reportFrom','reportTo','reportClass'].forEach(id=>$(id).addEventListener('change',draw));
   $('reportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaReportExport||[]).map(x=>[x.name,x.sessions,x.present,x.absent,x.late,x.excused]),['الفصل','الكشوف','حضور','غياب','تأخير','بعذر'],'تقارير-الفصول-2026-2027.csv'));
   $('studentReportExport').addEventListener('click',()=>downloadCsv((window.__husseiniyaStudentReportExport||[]).map(x=>[x.name,x.className,x.absent,x.late]),['اسم الطالب','الفصل','مرات الغياب','مرات التأخير'],'متابعة-غياب-الطلاب-2026-2027.csv'));
-  draw();
+  const now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);$('reportFrom').value=monthStart.getFullYear()+'-'+String(monthStart.getMonth()+1).padStart(2,'0')+'-01';$('reportTo').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');draw();
  }catch(e){console.warn('Reports read failed',e);area.innerHTML='<div class="data-error">تعذر حساب التقارير أو متابعة الطلاب وفق صلاحيات القراءة. لم يتم تجاوز سياسات RLS.</div>';}
 }
 async function renderAudit(){
