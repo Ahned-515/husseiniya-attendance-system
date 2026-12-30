@@ -349,14 +349,17 @@ async function renderReports(){
  }catch(e){console.warn('Reports read failed',e);area.innerHTML='<div class="data-error">تعذر حساب التقارير من السجلات المتاحة. لم يتم تجاوز سياسات القراءة.</div>';}
 }
 async function renderAudit(){
- dataShell('سجل العمليات','أحدث الأحداث الإدارية المسجلة في قاعدة البيانات.');
+ dataShell('سجل العمليات','سجل تدقيقي للعمليات التي سمحت قاعدة البيانات بعرضها لحسابك. السجل للقراءة فقط.');
  const area=$('dataArea');
  try{
-  const{data,error}=await supabase.from('audit_logs').select('id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(100);
+  const{data,error}=await supabase.from('audit_logs').select('id,action,entity_type,entity_id,details,created_at').order('created_at',{ascending:false}).limit(200);
   if(error)throw error;
   const rows=data||[];
-  area.innerHTML='<div class="data-count">أحدث '+rows.length+' عملية</div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ والوقت</th><th>الإجراء</th><th>نوع السجل</th><th>معرّف السجل</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+escapeHtml(new Date(x.created_at).toLocaleString('ar-EG'))+'</td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml(x.entity_type)+'</td><td>'+escapeHtml(x.entity_id||'—')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<div class="empty-state"><div class="big">◷</div><h3>لا توجد عمليات مسجلة</h3><p>لا توجد أحداث متاحة في سجل العمليات.</p></div>');
- }catch(e){console.warn('Audit read failed',e);area.innerHTML='<div class="data-error">تعذر عرض سجل العمليات. هذه الصفحة تتطلب صلاحية مدير النظام أو مدير المدرسة.</div>';}
+  area.innerHTML='<div class="data-toolbar"><input id="auditSearch" type="search" placeholder="ابحث بالإجراء أو نوع السجل أو المعرّف..." aria-label="بحث في سجل العمليات"><span class="data-count">آخر '+rows.length+' عملية متاحة</span></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>التاريخ والوقت</th><th>الإجراء</th><th>نوع السجل</th><th>المعرّف</th><th>التفاصيل</th></tr></thead><tbody id="auditRows"></tbody></table></div><div id="auditCount" class="data-count"></div>';
+  const draw=()=>{const q=$('auditSearch').value.trim().toLocaleLowerCase('ar');const visible=rows.filter(x=>[x.action,x.entity_type,x.entity_id].some(v=>String(v||'').toLocaleLowerCase('ar').includes(q)));$('auditRows').innerHTML=visible.map(x=>'<tr><td>'+escapeHtml(new Date(x.created_at).toLocaleString('ar-EG'))+'</td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml(x.entity_type)+'</td><td>'+escapeHtml(x.entity_id||'—')+'</td><td><details><summary>عرض</summary><pre style="white-space:pre-wrap;max-width:260px;direction:ltr;text-align:left">'+escapeHtml(JSON.stringify(x.details??{},null,2))+'</pre></details></td></tr>').join('');$('auditCount').textContent='نتائج البحث: '+visible.length;};
+  $('auditSearch').addEventListener('input',draw);draw();
+  if(!rows.length)area.insertAdjacentHTML('beforeend','<div class="empty-state"><div class="big">◷</div><h3>لا توجد عمليات مسجلة</h3><p>ستظهر الأحداث عند تنفيذ العمليات الإدارية المعتمدة.</p></div>');
+ }catch(e){console.warn('Audit read failed',e);area.innerHTML='<div class="data-error">تعذر عرض سجل العمليات. راجع صلاحيات حسابك وسياسات RLS.</div>';}
 }
 async function renderClassPerformance(){
  dataShell('متابعة أداء الفصول','مقارنة أعداد الطلاب والجلسات المعتمدة بحسب الفصل.');
