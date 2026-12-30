@@ -324,15 +324,28 @@ async function renderReviews(){
  }catch(e){console.warn('Reviews failed',e);area.innerHTML='<div class="data-error">تعذر تحميل كشوف المراجعة. تأكد من صلاحيات الدور.</div>';}
 }
 async function renderReports(){
- dataShell('التقارير والإحصائيات','إحصائيات محسوبة من سجلات الحضور المعتمدة التي تسمح صلاحيات حسابك بقراءتها.');
+ dataShell('التقارير والإحصائيات','تقارير قابلة للتصفية حسب الفترة والفصل، محسوبة من كشوف الحضور المعتمدة فقط.');
  const area=$('dataArea');
  try{
-  const{data,error}=await supabase.from('attendance_sessions').select('id,attendance_date,class_id,classes(class_name,grade_level),attendance_records(status)').eq('status','approved').order('attendance_date',{ascending:false}).limit(500);
-  if(error)throw error;
-  const sessions=data||[], totals={present:0,absent:0,late:0,excused:0};
-  sessions.forEach(s=>(s.attendance_records||[]).forEach(r=>{if(Object.hasOwn(totals,r.status))totals[r.status]++;}));
-  const all=Object.values(totals).reduce((a,b)=>a+b,0),pct=all?Math.round(totals.present/all*100):0;
-  area.innerHTML='<section class="stats"><div class="stat"><div class="stat-label">الجلسات المعتمدة</div><div class="stat-value">'+sessions.length+'</div></div><div class="stat"><div class="stat-label">حضور</div><div class="stat-value">'+totals.present+'</div></div><div class="stat"><div class="stat-label">غياب</div><div class="stat-value">'+totals.absent+'</div></div><div class="stat"><div class="stat-label">تأخير</div><div class="stat-value">'+totals.late+'</div></div></section><section class="section-box"><h3>مؤشرات السجلات المعتمدة</h3><div class="info-list"><div class="info-row"><span>إجمالي الحالات المسجلة</span><strong>'+all+'</strong></div><div class="info-row"><span>نسبة الحضور من الحالات</span><strong>'+pct+'%</strong></div><div class="info-row"><span>حالات بعذر</span><strong>'+totals.excused+'</strong></div></div></section>'+(sessions.length?'':'<div class="empty-state"><div class="big">▥</div><h3>لا توجد بيانات معتمدة للتقرير</h3><p>ستظهر الإحصائيات تلقائيًا بعد تسجيل جلسات فعلية واعتمادها.</p></div>');
+  const[{data:sessions,error:aError},{data:classes,error:cError}]=await Promise.all([
+   supabase.from('attendance_sessions').select('id,attendance_date,class_id,classes(class_name,grade_level),attendance_records(status)').eq('status','approved').order('attendance_date',{ascending:false}).limit(1000),
+   supabase.from('classes').select('id,class_name,grade_level').order('grade_level').order('class_number')
+  ]);
+  if(aError)throw aError;if(cError)throw cError;
+  const allSessions=sessions||[],allClasses=classes||[];
+  area.innerHTML='<div class="data-toolbar"><label style="margin:0">من تاريخ<input id="reportFrom" type="date"></label><label style="margin:0">إلى تاريخ<input id="reportTo" type="date"></label><select id="reportClass"><option value="">كل الفصول</option>'+allClasses.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.grade_level+' · '+c.class_name)+'</option>').join('')+'</select><button id="reportExport" class="action-btn" type="button">تصدير ملخص CSV</button></div><div id="reportResults"></div>';
+  const draw=()=>{
+   const from=$('reportFrom').value,to=$('reportTo').value,cls=$('reportClass').value;
+   const filtered=allSessions.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)&&(!cls||x.class_id===cls));
+   const totals={present:0,absent:0,late:0,excused:0},perClass=new Map();
+   filtered.forEach(x=>{const key=x.class_id;if(!perClass.has(key))perClass.set(key,{name:(x.classes?.grade_level||'')+' · '+(x.classes?.class_name||'—'),sessions:0,present:0,absent:0,late:0,excused:0});const row=perClass.get(key);row.sessions++;(x.attendance_records||[]).forEach(r=>{if(Object.hasOwn(totals,r.status)){totals[r.status]++;row[r.status]++;}});});
+   const total=Object.values(totals).reduce((a,b)=>a+b,0),pct=total?Math.round(totals.present/total*100):0;
+   $('reportResults').innerHTML='<section class="stats"><div class="stat"><div class="stat-label">الكشوف المعتمدة</div><div class="stat-value">'+filtered.length+'</div></div><div class="stat"><div class="stat-label">حضور</div><div class="stat-value">'+totals.present+'</div></div><div class="stat"><div class="stat-label">غياب</div><div class="stat-value">'+totals.absent+'</div></div><div class="stat"><div class="stat-label">تأخير</div><div class="stat-value">'+totals.late+'</div></div></section><section class="section-box"><h3>ملخص الفترة المحددة</h3><div class="info-list"><div class="info-row"><span>إجمالي الحالات</span><strong>'+total+'</strong></div><div class="info-row"><span>نسبة الحضور</span><strong>'+pct+'%</strong></div><div class="info-row"><span>حالات بعذر</span><strong>'+totals.excused+'</strong></div></div></section><div class="data-table-wrap"><table class="data-table"><thead><tr><th>الفصل</th><th>الكشوف</th><th>حضور</th><th>غياب</th><th>تأخير</th><th>بعذر</th></tr></thead><tbody>'+[...perClass.values()].map(x=>'<tr><td>'+escapeHtml(x.name)+'</td><td>'+x.sessions+'</td><td>'+x.present+'</td><td>'+x.absent+'</td><td>'+x.late+'</td><td>'+x.excused+'</td></tr>').join('')+'</tbody></table></div>'+(filtered.length?'':'<div class="empty-state"><div class="big">▥</div><h3>لا توجد كشوف معتمدة ضمن الاختيار</h3><p>غيّر الفترة أو الفصل، وستظهر النتائج عند وجود بيانات معتمدة.</p></div>');
+   window.__husseiniyaReportExport=[...perClass.values()];
+  };
+  ['reportFrom','reportTo','reportClass'].forEach(id=>$(id).addEventListener('change',draw));
+  $('reportExport').addEventListener('click',()=>{const rows=window.__husseiniyaReportExport||[];const csv='الفصل,الكشوف,حضور,غياب,تأخير,بعذر\n'+rows.map(x=>[x.name,x.sessions,x.present,x.absent,x.late,x.excused].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='تقارير-الحضور-2026-2027.csv';a.click();URL.revokeObjectURL(url);});
+  draw();
  }catch(e){console.warn('Reports read failed',e);area.innerHTML='<div class="data-error">تعذر حساب التقارير من السجلات المتاحة. لم يتم تجاوز سياسات القراءة.</div>';}
 }
 async function renderAudit(){
