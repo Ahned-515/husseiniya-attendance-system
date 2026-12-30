@@ -184,7 +184,7 @@ function showLogin(){ $('appView').style.display='none';$('loginView').style.dis
 function showApp(){ $('loginView').style.display='none';$('appView').style.display='block'; }
 function applyRoleMenu(){const allowed=roleMenus[currentProfile.role]||[];document.querySelectorAll('.nav-btn').forEach(b=>{b.classList.toggle('hidden',!allowed.includes(b.dataset.page));});}
 async function getAuthorizedProfile(user){
- const{data:profile,error}=await supabase.from('profiles').select('full_name,role,is_active').eq('id',user.id).maybeSingle();
+ const{data:profile,error}=await supabase.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
  if(error||!profile)throw new Error('تعذر قراءة ملف الصلاحيات. راجع مسؤول قاعدة البيانات.');
  if(!allowedRoles.has(profile.role)||profile.is_active!==true)throw new Error('الحساب غير مصرح له بالدخول أو غير نشط.');
  return profile;
@@ -444,6 +444,7 @@ $('profileBtn').addEventListener('click',renderProfile);
 
 async function enterApp(user){
  currentProfile=await getAuthorizedProfile(user);
+ applyRoleMenu();
  $('userLabel').textContent=(currentProfile.full_name||user.email)+' · '+roleNames[currentProfile.role];
  showApp();openPage('dashboard');
 }
