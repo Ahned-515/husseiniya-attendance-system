@@ -97,6 +97,40 @@ main.content{padding:clamp(16px,3vw,34px);max-width:1440px;width:100%;margin:aut
 .data-count{font-size:11px;color:var(--muted);margin-top:10px}
 .data-error{background:#fff0ed;border:1px solid #f0c9c1;color:#963b2e;border-radius:10px;padding:12px;font-size:12px;line-height:1.8}
 
+
+/* Final responsive polish — presentation only; database and workflows unchanged */
+:root{color-scheme:light}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d2b36b;outline-offset:2px}
+.nav-btn{min-height:43px}
+.data-table-wrap{max-height:68vh;overscroll-behavior:contain}
+.data-table thead th{position:sticky;top:0;z-index:1;box-shadow:0 1px 0 #e6eaf0}
+.data-table tbody tr:nth-child(even){background:#fbfcfe}
+.data-table tbody tr:hover{background:#fff9e9}
+.data-toolbar input,.data-toolbar select{flex:1 1 220px;min-height:43px}
+.data-count{font-weight:bold;padding:5px 2px}
+.section-box{scroll-margin-top:86px}
+@media(min-width:851px){
+ .sidebar{position:sticky;top:68px;height:calc(100vh - 68px);overflow-y:auto;align-self:start}
+ .nav-btn{min-height:44px}
+}
+@media(max-width:850px){
+ .sidebar.mobile-open{max-height:52vh;overflow-y:auto}
+ .sidebar.mobile-open .nav-btn{flex:1 1 calc(50% - 8px);justify-content:flex-start}
+ .data-table-wrap{max-height:62vh}
+}
+@media(max-width:520px){
+ .top-brand small{display:none}
+ .user-area{gap:6px}
+ .logout{padding:7px 9px}
+ .app-shell-banner{font-size:11px}
+ .data-toolbar{display:grid;grid-template-columns:1fr}
+ .data-toolbar input,.data-toolbar select{width:100%;min-width:0}
+ .section-box{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
 </style>
 </head>
 <body>
