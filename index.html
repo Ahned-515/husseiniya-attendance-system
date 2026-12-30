@@ -515,24 +515,45 @@ function urlBase64ToUint8Array(value){
  return Uint8Array.from(raw,c=>c.charCodeAt(0));
 }
 async function enableBrowserNotifications(){
+ const button=$('enableBrowserNotifications');
+ const originalText=button?.textContent||'تفعيل تنبيهات هذا الجهاز';
+ if(button){button.disabled=true;button.textContent='جارٍ تفعيل الإشعارات...';}
  try{
-  if(!currentProfile)throw new Error('سجّل الدخول أولًا.');
+  if(!currentProfile)throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
+  if(!window.isSecureContext)throw new Error('يلزم فتح الموقع عبر HTTPS لتفعيل الإشعارات.');
   if(!('Notification' in window)||!('PushManager' in window)||!('serviceWorker' in navigator)){
-   throw new Error('هذا المتصفح لا يدعم إشعارات Push. حدّث المتصفح أو افتح التطبيق من متصفح مدعوم.');
+   throw new Error('المتصفح الحالي لا يدعم إشعارات الويب. افتح الموقع في Chrome المحدّث، وليس داخل نافذة تطبيق آخر.');
   }
-  const permission=await Notification.requestPermission();
-  if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات. فعّل إذن الإشعارات من إعدادات الموقع.');
-  const registration=await navigator.serviceWorker.ready;
+  if(Notification.permission==='denied')throw new Error('إذن الإشعارات محظور لهذا الموقع. افتح إعدادات الموقع في Chrome ثم فعّل الإشعارات.');
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('لم تسمح بالإشعارات. اختر سماح من نافذة إذن المتصفح.');
+  let registration;
+  try{
+   registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+   await registration.update();
+  }catch(swError){
+   throw new Error('تعذر تثبيت خدمة الإشعارات على الجهاز: '+(swError?.message||'خطأ Service Worker'));
+  }
+  if(!registration.active){
+   registration=await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('انتهى وقت انتظار تشغيل خدمة الإشعارات. أغلق الصفحة وافتح الموقع مجددًا.')),12000))
+   ]);
+  }
   let subscription=await registration.pushManager.getSubscription();
   if(!subscription){
-   subscription=await registration.pushManager.subscribe({
-    userVisibleOnly:true,
-    applicationServerKey:urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY)
-   });
+   try{
+    subscription=await registration.pushManager.subscribe({
+     userVisibleOnly:true,
+     applicationServerKey:urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY)
+    });
+   }catch(subError){
+    throw new Error('المتصفح لم يُنشئ اشتراك الإشعارات: '+(subError?.message||'تحقق من إعدادات الإشعارات في الهاتف.'));
+   }
   }
   const serialized=subscription.toJSON();
   if(!serialized.endpoint||!serialized.keys?.p256dh||!serialized.keys?.auth){
-   throw new Error('تعذر قراءة بيانات اشتراك الإشعارات من المتصفح.');
+   throw new Error('أنشأ المتصفح اشتراكًا غير مكتمل. أعد المحاولة.');
   }
   const row={
    user_id:currentProfile.id,
@@ -543,11 +564,15 @@ async function enableBrowserNotifications(){
    last_seen_at:new Date().toISOString()
   };
   const{error}=await supabase.from('web_push_subscriptions').upsert(row,{onConflict:'endpoint'});
-  if(error)throw error;
-  alert('تم تسجيل هذا الجهاز لاستقبال إشعارات المدرسة. ستصل الإشعارات عند إرسالها من النظام، حتى عندما يكون الموقع مغلقًا، إذا كان المتصفح يدعم ذلك.');
+  if(error)throw new Error('تم إنشاء اشتراك المتصفح لكن تعذر حفظه بحسابك: '+error.message);
+  alert('تم تفعيل إشعارات هذا الجهاز وحفظ الاشتراك بنجاح. سنرسل الآن اختبارًا للتأكد من وصوله.');
+  if(button){button.textContent='الإشعارات مفعّلة على هذا الجهاز';button.disabled=false;}
+  return;
  }catch(error){
   console.error('Web Push setup failed:',error);
   alert(error?.message||'تعذر تفعيل إشعارات هذا الجهاز.');
+ }finally{
+  if(button&&button.textContent==='جارٍ تفعيل الإشعارات...'){button.disabled=false;button.textContent=originalText;}
  }
 }
 async function removeWebPushSubscription(){
