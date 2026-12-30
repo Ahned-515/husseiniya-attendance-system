@@ -142,7 +142,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <section class="card">
    <div class="badge">بوابة الموظفين والمسؤولين فقط</div>
    <p class="intro">تسجيل الدخول متاح للحسابات الإدارية المعتمدة والنشطة فقط. لا يوجد تسجيل ذاتي أو حسابات دخول لأولياء الأمور.</p>
-   <form id="loginForm"><label for="email">البريد الإلكتروني</label><input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني المعتمد"><label for="password">كلمة المرور</label><input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور"><button id="submit" class="primary" type="submit">تسجيل الدخول</button></form>
+   <form id="loginForm" onsubmit="event.preventDefault()"><label for="email">البريد الإلكتروني</label><input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني المعتمد"><label for="password">كلمة المرور</label><input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور"><button id="submit" class="primary" type="submit">تسجيل الدخول</button></form>
    <button id="reset" class="plain" type="button">نسيت كلمة المرور؟</button><div id="msg" class="note" role="status" aria-live="polite"></div>
    <div class="roles" aria-label="الأدوار المسموح لها بالدخول"><div class="role">مدير النظام — جميع الصلاحيات</div><div class="role">مدير المدرسة — المتابعة والاعتماد</div><div class="role">مسؤول الغياب — تسجيل ومراجعة الغياب</div><div class="role">مسؤول الفصل — الفصول المخصصّة له فقط</div></div>
   </section><footer class="login-foot">انضباط، وطن، علم</footer>
@@ -169,8 +169,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <main class="content"><div class="app-shell-banner"><span>بوابة الإدارة المدرسية · مدرسة الحسينية الثانوية العسكرية</span><span id="connectionState" class="connection-state"><i></i>متصل بالإنترنت</span></div><div class="page-head"><div><h2 id="pageTitle">لوحة التحكم الرئيسية</h2><p id="pageSubtitle">نظرة عامة على نظام الحضور والغياب المدرسي.</p></div><div class="year-pill">العام الدراسي 2026/2027</div></div><div id="pageContent"></div></main>
  </div>
 </section>
-<script type="module">
-import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+<script type="module" onerror="const m=document.getElementById('msg');if(m){m.textContent='تعذر تحميل مكوّن تسجيل الدخول. حدّث الصفحة بعد قليل أو تحقق من اتصال الإنترنت ثم أعد المحاولة.';m.className='note show bad';}">
+import{createClient}from'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL='https://sqjqjlejcdonbgthvtkm.supabase.co';
 const SUPABASE_KEY='sb_publishable_9PlPG0bmGMc-Kgobz4nIBg_7wvDYBLJ';
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
