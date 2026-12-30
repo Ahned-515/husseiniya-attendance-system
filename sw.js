@@ -1,4 +1,4 @@
-const CACHE_NAME='husseiniya-attendance-shell-v1';
+const CACHE_NAME='husseiniya-attendance-shell-v6';
 const SHELL=['./','./index.html','./manifest.webmanifest','./assets/school-icon.svg'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
@@ -10,4 +10,22 @@ self.addEventListener('fetch',event=>{
  if(url.pathname.includes('/rest/')||url.pathname.includes('/auth/')||url.pathname.includes('/functions/'))return;
  if(request.mode==='navigate'){event.respondWith(fetch(request).then(response=>{const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put('./index.html',copy));return response;}).catch(()=>caches.match('./index.html')));return;}
  event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;})));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ const target=event.notification.data?.url||'./';
+ event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(windows=>{
+  for(const client of windows){if('focus' in client)return client.focus();}
+  return clients.openWindow(target);
+ }));
+});
+self.addEventListener('push',event=>{
+ let payload={title:'مدرسة الحسينية الثانوية العسكرية',body:'لديك إشعار جديد.'};
+ try{if(event.data)payload={...payload,...event.data.json()};}catch(_){if(event.data)payload.body=event.data.text();}
+ event.waitUntil(self.registration.showNotification(payload.title||'إشعار جديد',{
+  body:payload.body||'لديك إشعار جديد.',
+  icon:'./assets/school-icon.svg',
+  badge:'./assets/school-icon.svg',
+  data:{url:payload.url||'./'}
+ })));
 });
